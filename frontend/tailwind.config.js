@@ -7,15 +7,26 @@ module.exports = {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['"Be Vietnam Pro"', 'system-ui', '-apple-system', 'sans-serif'],
+        serif: ['"Source Serif 4"', 'Georgia', 'serif'],
+      },
       colors: {
         finguard: {
-          primary: '#8b0051', // Màu hồng đậm biểu trưng MoMo
-          secondary: '#b30068',
-          dark: '#0f172a',
-          card: '#1e293b',
-          accent: '#10b981',
-          danger: '#ef4444',
-          warning: '#f59e0b',
+          canvas: '#F7F8FA',
+          paper: '#FFFFFF',
+          ink: '#121826',
+          muted: '#526077',
+          plum: '#A50064',
+          plumHover: '#8A0054',
+          plumWash: '#FDF2F7',
+          safe: '#0F766E',
+          safeWash: '#EFFAF8',
+          alert: '#C81E3A',
+          alertWash: '#FEF2F4',
+          warn: '#B45309',
+          warnWash: '#FFFBEB',
+          border: '#E4E8EF',
         },
       },
     },
