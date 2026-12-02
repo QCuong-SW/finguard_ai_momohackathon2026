@@ -249,6 +249,23 @@ export const apiService = {
     };
   },
 
+  async scanImage(file: File, context?: string): Promise<ScamScanResult> {
+    if (runtimeUseMock) {
+      await new Promise((res) => setTimeout(res, 650));
+      return buildDynamicMockScam('IMAGE', `Ảnh chụp màn hình: ${file.name}`);
+    }
+    const formData = new FormData();
+    formData.append('file', file);
+    if (context) {
+      formData.append('context', context);
+    }
+    const response = await apiClient.post('/scam/scan-image', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 45000,
+    });
+    return response.data;
+  },
+
   // 2. Phân hệ Tài chính & Anomaly
   async getFinancialHealth(userId?: string): Promise<FinancialHealthData> {
     if (runtimeUseMock) {
@@ -311,6 +328,23 @@ export const apiService = {
     const response = await apiClient.post('/rag/analyze-document', {
       doc_name: docName,
       text,
+    });
+    return response.data;
+  },
+
+  async uploadDocument(file: File): Promise<RagDocumentResult> {
+    if (runtimeUseMock) {
+      await new Promise((res) => setTimeout(res, 850));
+      return {
+        ...(mockRag as RagDocumentResult),
+        document_name: file.name,
+      };
+    }
+    const formData = new FormData();
+    formData.append('file', file);
+    const response = await apiClient.post('/rag/upload-document', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 60000,
     });
     return response.data;
   },

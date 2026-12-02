@@ -16,6 +16,7 @@ class HiddenTrap(BaseModel):
     category: str = Field(..., description="Nhóm bẫy (Lãi suất ngầm, Phí tất toán trước hạn, Quyền riêng tư...)")
     clause_snippet: str = Field(..., description="Đoạn trích chính xác từ hợp đồng người dùng")
     trap_warning: str = Field(..., description="Cảnh báo rủi ro và đối chiếu quy chuẩn/pháp luật VN")
+    page_ref: Optional[str] = Field(None, description="Vị trí trang/điều khoản nếu có trong tài liệu")
 
 
 class RagAnalyzeResponse(BaseModel):
@@ -24,6 +25,10 @@ class RagAnalyzeResponse(BaseModel):
     summary: str
     hidden_traps: List[HiddenTrap] = Field(default_factory=list)
     suggested_questions: List[str] = Field(default_factory=list)
+    extracted_text: Optional[str] = Field(
+        None,
+        description="Văn bản trích xuất từ PDF/DOCX/Ảnh phục vụ hỏi đáp Q&A tiếp theo (stateless)",
+    )
     rag_references: List[str] = Field(
         default_factory=list,
         description="Mã điều luật / danh mục bẫy từ finance_rules_kb đã dùng để đối chiếu",

@@ -53,3 +53,13 @@ def build_contract_chat_prompt(
         f"<USER_DOCUMENT>\n{document_text[:12000]}\n</USER_DOCUMENT>\n\n"
         f"<USER_QUESTION>\n{question}\n</USER_QUESTION>"
     )
+
+
+def build_contract_multimodal_prompt(doc_name: str, kb_context: str) -> str:
+    return (
+        f"<FINANCE_RULES_KB>\n{kb_context}\n</FINANCE_RULES_KB>\n\n"
+        f"<DOCUMENT_META>\nTên tệp tài liệu: {doc_name}\n</DOCUMENT_META>\n\n"
+        "Hãy đọc kỹ tệp hợp đồng/tài liệu tài chính đính kèm (ảnh chụp hoặc PDF), tóm tắt các điều khoản chính vào `extracted_text`, "
+        "bóc tách toàn bộ bẫy chữ nhỏ vào `hidden_traps` (kèm `page_ref` nếu nhìn thấy trang/điều), "
+        "và đề xuất 3 câu hỏi cốt lõi người dùng nên hỏi rõ trước khi ký."
+    )

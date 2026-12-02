@@ -5,6 +5,7 @@ import { randomUUID } from 'crypto';
 import { ScamScan } from './entities/scam-scan.entity';
 import { AiBridgeService } from '../ai-bridge/ai-bridge.service';
 import { MemoryStoreService, StoredScamScan } from '../../common/storage/memory-store.service';
+import { maskPiiText } from '../../common/utils/pii-sanitizer.util';
 import { ScanContentDto } from './dto/scan-content.dto';
 
 @Injectable()
@@ -94,6 +95,70 @@ export class ScamService {
       rag_references: record.rag_references,
       original_content: payload.content,
       input_type: payload.type,
+      scanned_at: scannedAtDisplay,
+    };
+  }
+
+  async scanImage(
+    file: { originalname: string; mimetype: string; buffer: Buffer },
+    context?: string,
+    ipMasked?: string,
+  ) {
+    const aiResult = await this.aiBridge.analyzeScamImage(
+      file.buffer,
+      file.originalname,
+      file.mimetype,
+      context,
+    );
+
+    const rawExtracted = aiResult.extracted_text || `Ảnh chụp: ${file.originalname}`;
+    const masked = maskPiiText(rawExtracted);
+    if (masked.maskedCount > 0) {
+      this.memoryStore.addAuditLog(
+        'PII_MASK',
+        `Tự động che ${masked.maskedCount} thông tin nhạy cảm đọc từ ảnh chụp`,
+        ipMasked,
+      );
+    }
+
+    const scannedAtDisplay = new Date().toLocaleTimeString('vi-VN', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    const scanId = `scam_img_${randomUUID().slice(0, 8)}`;
+
+    const record: StoredScamScan = {
+      scan_id: scanId,
+      user_id: null,
+      input_type: 'IMAGE',
+      original_content_masked: masked.maskedText,
+      risk_score: aiResult.risk_score,
+      risk_level: aiResult.risk_level,
+      summary: aiResult.summary,
+      psychological_manipulation: aiResult.psychological_manipulation || [],
+      url_analysis: aiResult.url_analysis ?? null,
+      actionable_checklist: aiResult.actionable_checklist || [],
+      rag_references: aiResult.rag_references || [],
+      scanned_at: scannedAtDisplay,
+    };
+    this.memoryStore.scamScans.unshift(record);
+    this.memoryStore.addAuditLog(
+      'SCAN',
+      `Quét ảnh chụp "${file.originalname}" — Mức rủi ro: ${record.risk_level} (${record.risk_score}/100)`,
+      ipMasked,
+    );
+
+    return {
+      scan_id: scanId,
+      risk_score: record.risk_score,
+      risk_level: record.risk_level,
+      summary: record.summary,
+      psychological_manipulation: record.psychological_manipulation,
+      url_analysis: record.url_analysis,
+      actionable_checklist: record.actionable_checklist,
+      rag_references: record.rag_references,
+      original_content: masked.maskedText,
+      input_type: 'IMAGE',
       scanned_at: scannedAtDisplay,
     };
   }

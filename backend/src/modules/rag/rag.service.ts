@@ -5,6 +5,7 @@ import { randomUUID } from 'crypto';
 import { UserDocument } from './entities/user-document.entity';
 import { AiBridgeService } from '../ai-bridge/ai-bridge.service';
 import { MemoryStoreService, StoredDocument } from '../../common/storage/memory-store.service';
+import { maskPiiText } from '../../common/utils/pii-sanitizer.util';
 import { AnalyzeDocumentDto, RagChatDto } from './dto/rag.dto';
 
 @Injectable()
@@ -53,6 +54,50 @@ export class RagService {
     this.memoryStore.addAuditLog(
       'SCAN',
       `Phân tích hợp đồng RAG "${storedDoc.document_name}" — Đánh giá: ${storedDoc.risk_rating}`,
+    );
+
+    return {
+      document_id: storedDoc.document_id,
+      document_name: storedDoc.document_name,
+      doc_type: storedDoc.doc_type,
+      risk_rating: storedDoc.risk_rating,
+      summary: storedDoc.summary,
+      hidden_traps: storedDoc.hidden_traps,
+      suggested_questions: storedDoc.suggested_questions,
+    };
+  }
+
+  async analyzeUploadedFile(file: {
+    originalname: string;
+    mimetype: string;
+    buffer: Buffer;
+  }) {
+    const aiResult = await this.aiBridge.analyzeDocumentFile(
+      file.buffer,
+      file.originalname,
+      file.mimetype,
+    );
+
+    const maskedText = maskPiiText(aiResult.extracted_text || aiResult.summary || '');
+    const documentId = `doc_${randomUUID().slice(0, 8)}`;
+
+    const storedDoc: StoredDocument = {
+      document_id: documentId,
+      user_id: null,
+      document_name: aiResult.document_name,
+      doc_type: aiResult.doc_type,
+      risk_rating: aiResult.risk_rating,
+      summary: aiResult.summary,
+      hidden_traps: aiResult.hidden_traps,
+      suggested_questions: aiResult.suggested_questions,
+      raw_text: maskedText.maskedText,
+      uploaded_at: new Date().toISOString(),
+    };
+    this.memoryStore.documents.unshift(storedDoc);
+
+    this.memoryStore.addAuditLog(
+      'SCAN',
+      `Kiểm tra tệp hợp đồng "${storedDoc.document_name}" — Mức rủi ro: ${storedDoc.risk_rating}`,
     );
 
     return {

@@ -36,8 +36,12 @@ class GeminiLLMClient:
         if self.is_ready:
             try:
                 from google import genai  # type: ignore
+                from google.genai import types  # type: ignore
 
-                self._client = genai.Client(api_key=self.api_key)
+                self._client = genai.Client(
+                    api_key=self.api_key,
+                    http_options=types.HttpOptions(timeout=25000),
+                )
                 logger.info("Khởi tạo GeminiLLMClient thành công (model=%s)", self.model)
             except ImportError:
                 logger.warning(
@@ -54,7 +58,12 @@ class GeminiLLMClient:
     def is_ready(self) -> bool:
         return self.api_key.lower() not in {"", "your_gemini_api_key_here", "change_me", "none", "null"}
 
-    _FALLBACK_MODELS = ("gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-flash-latest")
+    _FALLBACK_MODELS = (
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+        "gemini-flash-latest",
+        "gemini-3.5-flash",
+    )
 
     def generate_structured(
         self,
@@ -118,6 +127,70 @@ class GeminiLLMClient:
                     )
                     continue
                 logger.error("Gemini structured generation failed (%s): %s", candidate_model, exc)
+                return None
+
+        return None
+
+    def generate_structured_multimodal(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        file_bytes: bytes,
+        mime_type: str,
+        response_schema: Type[T],
+    ) -> Optional[T]:
+        """
+        Gọi Gemini Multimodal (Vision / PDF native) với tệp nhị phân (PNG/JPG/WebP/PDF)
+        và ép đầu ra JSON chuẩn Pydantic `response_schema`.
+        """
+        if not self._client or not file_bytes:
+            return None
+
+        from google.genai import types  # type: ignore
+
+        candidates = [self.model] + [m for m in self._FALLBACK_MODELS if m != self.model]
+        is_permanent_upgrade = False
+        file_part = types.Part.from_bytes(data=file_bytes, mime_type=mime_type)
+
+        for candidate_model in candidates:
+            try:
+                response = self._client.models.generate_content(
+                    model=candidate_model,
+                    contents=[file_part, user_prompt],
+                    config=types.GenerateContentConfig(
+                        system_instruction=system_prompt,
+                        temperature=self.temperature,
+                        response_mime_type="application/json",
+                        response_schema=response_schema,
+                    ),
+                )
+
+                raw_text = (response.text or "").strip()
+                if not raw_text:
+                    logger.warning("Gemini multimodal (%s) trả về rỗng.", candidate_model)
+                    continue
+
+                data = json.loads(raw_text)
+                validated = response_schema.model_validate(data)
+                if is_permanent_upgrade and candidate_model != self.model:
+                    self.model = candidate_model
+                return validated
+            except Exception as exc:
+                err_str = str(exc)
+                if "404" in err_str or "NOT_FOUND" in err_str:
+                    is_permanent_upgrade = True
+                    continue
+                if any(tok in err_str for tok in ("503", "UNAVAILABLE", "429", "timed out", "Timeout")):
+                    logger.warning(
+                        "Gemini multimodal (%s) tạm quá tải/timeout, thử model kế tiếp...",
+                        candidate_model,
+                    )
+                    continue
+                logger.error(
+                    "Gemini multimodal structured generation failed (%s): %s",
+                    candidate_model,
+                    exc,
+                )
                 return None
 
         return None

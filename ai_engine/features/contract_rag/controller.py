@@ -1,7 +1,7 @@
 """
-Controller (FastAPI Router) cho Feature Contract RAG.
+Controller (FastAPI Router) cho Feature Contract RAG (Text, PDF/DOCX/Image Upload & Q&A).
 """
-from fastapi import APIRouter
+from fastapi import APIRouter, File, HTTPException, UploadFile
 
 from features.contract_rag.schema import (
     RagAnalyzeRequest,
@@ -14,10 +14,27 @@ from features.contract_rag.service import ContractRagService
 router = APIRouter(prefix="/api/v1/ai/rag", tags=["Contract RAG (Read-Only KB)"])
 _service = ContractRagService()
 
+_MAX_FILE_BYTES = 10 * 1024 * 1024  # 10MB
+
 
 @router.post("/analyze-doc", response_model=RagAnalyzeResponse)
 def analyze_document(req: RagAnalyzeRequest) -> RagAnalyzeResponse:
     return _service.analyze_document(req)
+
+
+@router.post("/analyze-file", response_model=RagAnalyzeResponse)
+async def analyze_document_file(file: UploadFile = File(...)) -> RagAnalyzeResponse:
+    file_bytes = await file.read()
+    if not file_bytes:
+        raise HTTPException(status_code=400, detail="Tệp tài liệu trống.")
+    if len(file_bytes) > _MAX_FILE_BYTES:
+        raise HTTPException(status_code=413, detail="Tệp vượt quá giới hạn 10MB.")
+
+    return _service.analyze_file(
+        filename=file.filename or "contract.pdf",
+        file_bytes=file_bytes,
+        provided_mime=file.content_type,
+    )
 
 
 @router.post("/chat", response_model=RagChatResponse)

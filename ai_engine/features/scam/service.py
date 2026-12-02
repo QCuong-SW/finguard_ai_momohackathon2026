@@ -9,8 +9,14 @@ import re
 from typing import Optional
 from urllib.parse import urlparse
 
+from core.file_extractor import normalize_mime_type
 from core.llm_client import llm_client
-from features.scam.prompt import SCAM_SYSTEM_PROMPT, build_scam_user_prompt
+from features.scam.prompt import (
+    SCAM_IMAGE_SYSTEM_PROMPT,
+    SCAM_SYSTEM_PROMPT,
+    build_scam_image_user_prompt,
+    build_scam_user_prompt,
+)
 from features.scam.repository import ScamRepository
 from features.scam.schema import (
     ManipulationTactic,
@@ -82,6 +88,53 @@ class ScamService:
 
         # 4. RAG-backed fallback khi chưa điền GEMINI_API_KEY trong .env
         return self._fallback_analyze(req.content, url_result, rag_refs)
+
+    def analyze_image(
+        self,
+        filename: str,
+        file_bytes: bytes,
+        provided_mime: Optional[str] = None,
+        context: Optional[str] = None,
+    ) -> ScamAnalyzeResponse:
+        mime = normalize_mime_type(filename, provided_mime)
+        kb_query = f"giả danh công an CSGT ngân hàng SMS Brandname link lừa đảo OTP chuyển khoản {context or ''}"
+        kb_context, chunks = self.repository.retrieve_context(kb_query, top_k=5)
+        rag_refs = [f"{c.code}: {c.title}" for c in chunks]
+
+        if llm_client.is_ready and file_bytes:
+            user_prompt = build_scam_image_user_prompt(
+                filename=filename,
+                context=context,
+                kb_context=kb_context,
+            )
+            llm_result = llm_client.generate_structured_multimodal(
+                system_prompt=SCAM_IMAGE_SYSTEM_PROMPT,
+                user_prompt=user_prompt,
+                file_bytes=file_bytes,
+                mime_type=mime,
+                response_schema=ScamAnalyzeResponse,
+            )
+            if llm_result is not None:
+                extracted = (llm_result.extracted_text or "").strip()
+                if llm_result.url_analysis is None and extracted:
+                    llm_result.url_analysis = self._inspect_url(extracted)
+                if not llm_result.rag_references:
+                    llm_result.rag_references = rag_refs
+                return llm_result
+
+        return ScamAnalyzeResponse(
+            risk_score=45,
+            risk_level="SUSPICIOUS",
+            summary=f"Đã tiếp nhận ảnh \"{filename}\" nhưng chưa thể đọc chữ tự động lúc này. Hãy thử tải ảnh rõ nét hơn hoặc dán nội dung tin nhắn để kiểm tra chính xác.",
+            psychological_manipulation=[],
+            url_analysis=None,
+            actionable_checklist=[
+                "Không bấm vào đường link hoặc quét mã QR có trong ảnh trước khi xác minh.",
+                "Không cung cấp mã OTP, mật khẩu hay chuyển tiền theo yêu cầu từ tài khoản lạ.",
+            ],
+            extracted_text="",
+            rag_references=rag_refs,
+        )
 
     def _inspect_url(self, content: str) -> Optional[UrlAnalysis]:
         match = _URL_RE.search(content)

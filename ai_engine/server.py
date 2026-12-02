@@ -14,6 +14,7 @@ from core.llm_client import llm_client
 from core.vector_store import vector_store
 from features.advisor.controller import router as advisor_router
 from features.contract_rag.controller import router as contract_rag_router
+from features.incident.controller import router as incident_router
 from features.scam.controller import router as scam_router
 
 logging.basicConfig(
@@ -58,6 +59,7 @@ app.add_middleware(
 app.include_router(scam_router)
 app.include_router(contract_rag_router)
 app.include_router(advisor_router)
+app.include_router(incident_router)
 
 
 @app.get("/")

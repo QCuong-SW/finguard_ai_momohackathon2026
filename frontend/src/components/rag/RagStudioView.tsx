@@ -19,16 +19,47 @@ export function RagStudioView({
 }: RagStudioViewProps) {
   const library = apiService.getKnowledgeLibrary();
   const [analyzing, setAnalyzing] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [queuedQuestion, setQueuedQuestion] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const selectedDoc = activeDoc || library[0].sample_result;
 
-  const handleAnalyzeFile = async (fileName: string, text?: string) => {
+  const handleAnalyzeSample = async (item: (typeof library)[number]) => {
+    setUploadError(null);
     setAnalyzing(true);
     try {
-      const result = await apiService.analyzeDocument(fileName, text);
+      const sampleText = [
+        item.sample_result.summary,
+        ...item.sample_result.hidden_traps.map(
+          (t) => `${t.category} (${t.page_ref || ''}): ${t.clause_snippet}`
+        ),
+      ].join('\n');
+      const result = await apiService.analyzeDocument(
+        item.sample_result.document_name,
+        sampleText
+      );
+      onDocAnalyzed({
+        ...result,
+        document_id: item.sample_result.document_id,
+      });
+    } catch {
+      onDocAnalyzed(item.sample_result);
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const handleUploadRealFile = async (file: File) => {
+    setUploadError(null);
+    setAnalyzing(true);
+    try {
+      const result = await apiService.uploadDocument(file);
       onDocAnalyzed(result);
+    } catch {
+      setUploadError(
+        'Chưa thể đọc tệp này. Vui lòng chọn tệp PDF, DOCX, TXT hoặc ảnh hợp đồng dưới 10MB.'
+      );
     } finally {
       setAnalyzing(false);
     }
@@ -56,11 +87,12 @@ export function RagStudioView({
         <input
           ref={fileRef}
           type="file"
-          accept=".pdf,.doc,.docx,.txt,image/*"
+          accept=".pdf,.docx,.txt,image/*"
           className="hidden"
           onChange={(e) => {
             const f = e.target.files?.[0];
-            if (f) void handleAnalyzeFile(f.name);
+            if (f) void handleUploadRealFile(f);
+            e.target.value = '';
           }}
         />
         <button
@@ -70,9 +102,15 @@ export function RagStudioView({
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-finguard-plum hover:bg-finguard-plumHover text-white text-xs font-semibold transition-colors disabled:opacity-60 self-start sm:self-auto shrink-0"
         >
           <UploadCloud className="w-4 h-4" />
-          <span>{analyzing ? 'Đang rà soát...' : 'Tải hợp đồng lên (PDF/Ảnh)'}</span>
+          <span>{analyzing ? 'AI đang đọc tài liệu...' : 'Tải hợp đồng lên (PDF/Ảnh/DOCX)'}</span>
         </button>
       </div>
+
+      {uploadError && (
+        <div className="rounded-lg border border-finguard-alert/30 bg-finguard-alertWash px-3.5 py-2 text-xs text-finguard-alert">
+          {uploadError}
+        </div>
+      )}
 
       {/* 1-Click Document Switcher Strip */}
       <div className="flex flex-wrap items-center gap-2">
@@ -84,7 +122,7 @@ export function RagStudioView({
               key={item.id}
               type="button"
               disabled={analyzing}
-              onClick={() => void handleAnalyzeFile(item.id)}
+              onClick={() => void handleAnalyzeSample(item)}
               className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-medium transition-colors ${
                 isSelected
                   ? 'border-finguard-plum bg-finguard-plumWash text-finguard-plum font-semibold'

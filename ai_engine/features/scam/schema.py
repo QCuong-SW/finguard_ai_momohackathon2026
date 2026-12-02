@@ -32,6 +32,10 @@ class ScamAnalyzeResponse(BaseModel):
     psychological_manipulation: List[ManipulationTactic] = Field(default_factory=list)
     url_analysis: Optional[UrlAnalysis] = None
     actionable_checklist: List[str] = Field(default_factory=list)
+    extracted_text: Optional[str] = Field(
+        None,
+        description="Nội dung văn bản tiếng Việt đọc được từ ảnh chụp màn hình (nếu quét từ ảnh)",
+    )
     rag_references: List[str] = Field(
         default_factory=list,
         description="Mã tri thức cố định từ scam_domain_kb đã được dùng để đối chiếu",

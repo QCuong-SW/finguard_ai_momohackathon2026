@@ -85,7 +85,7 @@ export function ScamScannerView({
     }
   };
 
-  const handleFileSelected = (file: File) => {
+  const handleFileSelected = async (file: File) => {
     setUploadedFileName(file.name);
     if (file.type.startsWith('image/')) {
       const reader = new FileReader();
@@ -96,10 +96,25 @@ export function ScamScannerView({
       };
       reader.readAsDataURL(file);
     }
-    const extractedSample =
-      'Em là cán bộ phòng CSGT, thông báo anh/chị có biên phạt nguội 5.000.000đ vi phạm giao thông. Bấm vào link http://tra-cuu-phat-nguoi-cand.online/pay để nộp ngay trong 24h, nếu không sẽ khóa tài khoản ngân hàng và khởi tố hình sự!';
-    setInputText(extractedSample);
-    void runScan(extractedSample, 'IMAGE', `Ảnh chụp màn hình: ${file.name}`);
+
+    setErrorMsg(null);
+    setIsScanning(true);
+    try {
+      const res = await apiService.scanImage(
+        file,
+        `Ảnh chụp màn hình: ${file.name}`
+      );
+      if (res.original_content) {
+        setInputText(res.original_content);
+      }
+      onScanComplete(res);
+    } catch {
+      setErrorMsg(
+        'Chưa thể đọc ảnh lúc này. Hãy thử ảnh rõ nét hơn (PNG/JPG dưới 10MB) hoặc dán nội dung chữ.'
+      );
+    } finally {
+      setIsScanning(false);
+    }
   };
 
   return (

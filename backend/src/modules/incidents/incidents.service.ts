@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { randomUUID } from 'crypto';
 import { IncidentReport } from './entities/incident-report.entity';
+import { AiBridgeService } from '../ai-bridge/ai-bridge.service';
 import { MemoryStoreService, StoredIncident } from '../../common/storage/memory-store.service';
 import { CreateIncidentReportDto } from './dto/create-incident.dto';
 
@@ -13,6 +14,7 @@ export class IncidentsService {
     @InjectRepository(IncidentReport)
     private readonly incidentRepo: Repository<IncidentReport> | null,
     private readonly memoryStore: MemoryStoreService,
+    private readonly aiBridge: AiBridgeService,
   ) {}
 
   async createReport(dto: CreateIncidentReportDto, ipMasked?: string) {
@@ -30,9 +32,39 @@ export class IncidentsService {
             .filter((t) => attachedTxIds.includes(t.id))
             .reduce((sum, t) => sum + t.amount, 0) || 8_500_000;
 
+    const matchedScam =
+      attachedScamIds.length > 0
+        ? this.memoryStore.scamScans.find((s) => attachedScamIds.includes(s.scan_id))
+        : this.memoryStore.scamScans[0] || null;
+    const matchedTxs = this.memoryStore.transactions.filter((t) =>
+      attachedTxIds.length > 0 ? attachedTxIds.includes(t.id) : t.is_anomaly && t.status !== 'VERIFIED',
+    );
+
+    const aiDraft = await this.aiBridge.summarizeIncident({
+      custom_summary: dto.summary,
+      total_loss: totalLoss,
+      scam_evidence: matchedScam
+        ? {
+            risk_score: matchedScam.risk_score,
+            risk_level: matchedScam.risk_level,
+            summary: matchedScam.summary,
+            content_masked: matchedScam.original_content_masked,
+            url_analysis: matchedScam.url_analysis,
+          }
+        : undefined,
+      flagged_transactions: matchedTxs.map((t) => ({
+        amount: t.amount,
+        recipient: t.recipient,
+        timestamp: t.timestamp,
+        reason: t.anomaly_reason,
+      })),
+    });
+
     const timeline =
       dto.timeline && dto.timeline.length > 0
         ? dto.timeline
+        : aiDraft?.timeline && aiDraft.timeline.length > 0
+        ? aiDraft.timeline
         : [
             {
               time: '09:15',
@@ -49,6 +81,7 @@ export class IncidentsService {
           ];
 
     const summary =
+      aiDraft?.executive_summary ||
       dto.summary?.trim() ||
       'Vụ việc lừa đảo mạo danh tổ chức tài chính/cơ quan chức năng. Hồ sơ đã được FinGuard AI tự động che thông tin nhạy cảm và đóng gói bằng chứng sẵn sàng trình báo.';
 

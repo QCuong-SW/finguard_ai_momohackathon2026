@@ -1,7 +1,8 @@
 """
-Controller (FastAPI Router) cho Feature Scam Intelligence.
+Controller (FastAPI Router) cho Feature Scam Intelligence (Text, URL & Image Vision).
 """
-from fastapi import APIRouter
+from typing import Optional
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
 from features.scam.schema import ScamAnalyzeRequest, ScamAnalyzeResponse
 from features.scam.service import ScamService
@@ -9,7 +10,28 @@ from features.scam.service import ScamService
 router = APIRouter(prefix="/api/v1/ai/scam", tags=["Scam Intelligence"])
 _service = ScamService()
 
+_MAX_FILE_BYTES = 10 * 1024 * 1024  # 10MB
+
 
 @router.post("/analyze", response_model=ScamAnalyzeResponse)
 def analyze_scam(req: ScamAnalyzeRequest) -> ScamAnalyzeResponse:
     return _service.analyze(req)
+
+
+@router.post("/analyze-image", response_model=ScamAnalyzeResponse)
+async def analyze_scam_image(
+    file: UploadFile = File(...),
+    context: Optional[str] = Form(default=None),
+) -> ScamAnalyzeResponse:
+    file_bytes = await file.read()
+    if not file_bytes:
+        raise HTTPException(status_code=400, detail="Tệp ảnh trống.")
+    if len(file_bytes) > _MAX_FILE_BYTES:
+        raise HTTPException(status_code=413, detail="Ảnh vượt quá giới hạn 10MB.")
+
+    return _service.analyze_image(
+        filename=file.filename or "screenshot.png",
+        file_bytes=file_bytes,
+        provided_mime=file.content_type,
+        context=context,
+    )

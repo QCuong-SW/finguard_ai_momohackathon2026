@@ -41,6 +41,54 @@ export class AiBridgeService {
     }
   }
 
+  // 1b. Gửi ảnh chụp màn hình sang AI Vision Pipeline (/api/v1/ai/scam/analyze-image)
+  async analyzeScamImage(
+    buffer: Buffer,
+    filename: string,
+    mimetype: string,
+    context?: string,
+  ) {
+    try {
+      const form = new FormData();
+      const blob = new Blob([new Uint8Array(buffer)], {
+        type: mimetype || 'image/png',
+      });
+      form.append('file', blob, filename || 'screenshot.png');
+      if (context) {
+        form.append('context', context);
+      }
+
+      const res = await fetch(`${this.aiUrl}/api/v1/ai/scam/analyze-image`, {
+        method: 'POST',
+        body: form,
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const data: any = await res.json();
+      return {
+        ...data,
+        url_analysis: data.url_analysis
+          ? {
+              url:
+                data.url_analysis.url ||
+                this.extractFirstUrl(data.extracted_text || '') ||
+                '',
+              is_phishing: Boolean(data.url_analysis.is_phishing),
+              domain_age_days: data.url_analysis.domain_age_days ?? 3,
+              warning: data.url_analysis.warning || '',
+            }
+          : null,
+      };
+    } catch (error: any) {
+      this.logger.warn(`AI Engine Scam Image offline: ${error.message}`);
+      return {
+        ...this.getMockScamResult('IMAGE', filename),
+        extracted_text: '',
+      };
+    }
+  }
+
   // 2. Gửi sang AI RAG Pipeline bóc tách bẫy tài liệu (/api/v1/ai/rag/analyze-doc)
   async analyzeDocument(docName: string, textContent: string) {
     try {
@@ -67,6 +115,51 @@ export class AiBridgeService {
     } catch (error: any) {
       this.logger.warn(`AI Engine RAG Service offline, falling back to mock: ${error.message}`);
       return this.getMockRagResult(docName, textContent);
+    }
+  }
+
+  // 2a. Gửi tệp hợp đồng thật (PDF/DOCX/Ảnh/TXT) sang AI Multimodal (/api/v1/ai/rag/analyze-file)
+  async analyzeDocumentFile(
+    buffer: Buffer,
+    filename: string,
+    mimetype: string,
+  ) {
+    try {
+      const form = new FormData();
+      const blob = new Blob([new Uint8Array(buffer)], {
+        type: mimetype || 'application/octet-stream',
+      });
+      form.append('file', blob, filename || 'contract.pdf');
+
+      const res = await fetch(`${this.aiUrl}/api/v1/ai/rag/analyze-file`, {
+        method: 'POST',
+        body: form,
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const data: any = await res.json();
+      return {
+        document_name: data.document_name || data.doc_name || filename,
+        doc_type: data.doc_type || this.inferDocType(filename, data.extracted_text || data.summary || ''),
+        risk_rating: data.risk_rating || 'MEDIUM_RISK',
+        summary: data.summary,
+        hidden_traps: (data.hidden_traps || []).map((t: any, idx: number) => ({
+          category: t.category || 'Điều khoản rủi ro',
+          clause_snippet: t.clause_snippet || '',
+          trap_warning: t.trap_warning || '',
+          page_ref: t.page_ref || `Điều khoản #${idx + 1}`,
+        })),
+        suggested_questions: data.suggested_questions || [],
+        extracted_text: data.extracted_text || '',
+        rag_references: data.rag_references || [],
+      };
+    } catch (error: any) {
+      this.logger.warn(`AI Engine RAG File offline, falling back: ${error.message}`);
+      return {
+        ...this.getMockRagResult(filename, ''),
+        extracted_text: '',
+      };
     }
   }
 
@@ -127,6 +220,26 @@ export class AiBridgeService {
         advice_id: adviceId,
         ...this.getMockAdvisorResult(proposedAction, persona),
       };
+    }
+  }
+
+  // 4. Tổng hợp Hồ sơ Trình báo Sự cố bằng AI (/api/v1/ai/incidents/summarize)
+  async summarizeIncident(payload: {
+    custom_summary?: string;
+    total_loss: number;
+    scam_evidence?: any;
+    flagged_transactions?: any[];
+  }) {
+    try {
+      const response = await axios.post(
+        `${this.aiUrl}/api/v1/ai/incidents/summarize`,
+        payload,
+        { timeout: 25000 },
+      );
+      return response.data;
+    } catch (error: any) {
+      this.logger.warn(`AI Engine Incident Summarizer offline: ${error.message}`);
+      return null;
     }
   }
 

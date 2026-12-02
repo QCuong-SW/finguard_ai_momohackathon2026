@@ -6,11 +6,13 @@ Service nghiệp vụ cho Feature Contract RAG (Stateless Hidden Traps & Legal Q
 import logging
 from typing import Optional
 
+from core.file_extractor import extract_document_in_memory
 from core.llm_client import llm_client
 from features.contract_rag.prompt import (
     CONTRACT_CHAT_SYSTEM_PROMPT,
     CONTRACT_TRAP_SYSTEM_PROMPT,
     build_contract_chat_prompt,
+    build_contract_multimodal_prompt,
     build_contract_trap_prompt,
 )
 from features.contract_rag.repository import ContractRagRepository
@@ -49,11 +51,51 @@ class ContractRagService:
             )
             if llm_result is not None:
                 llm_result.doc_name = req.doc_name
+                if not llm_result.extracted_text:
+                    llm_result.extracted_text = doc_text[:6000]
                 if not llm_result.rag_references:
                     llm_result.rag_references = rag_refs
                 return llm_result
 
         return self._fallback_analyze(req.doc_name, doc_text, rag_refs)
+
+    def analyze_file(
+        self,
+        filename: str,
+        file_bytes: bytes,
+        provided_mime: Optional[str] = None,
+    ) -> RagAnalyzeResponse:
+        """
+        Phân tích tệp hợp đồng thật (PDF, Ảnh chụp hợp đồng, DOCX, TXT) hoàn toàn trong RAM:
+        - Ảnh hoặc PDF scan -> gửi thẳng cho Gemini Multimodal (Vision / PDF native) đối chiếu `finance_rules_kb`.
+        - PDF có text / DOCX / TXT -> trích xuất text rồi phân tích qua pipeline chuẩn.
+        """
+        extracted = extract_document_in_memory(filename, file_bytes, provided_mime)
+
+        if extracted.needs_multimodal and llm_client.is_ready:
+            kb_query = "lãi suất thả nổi phí tất toán trước hạn bảo hiểm khoản vay danh bạ tự động gia hạn"
+            kb_context, chunks = self.repository.retrieve_rules(kb_query, top_k=6)
+            rag_refs = [f"{c.code}: {c.title}" for c in chunks]
+            user_prompt = build_contract_multimodal_prompt(filename, kb_context)
+            llm_result = llm_client.generate_structured_multimodal(
+                system_prompt=CONTRACT_TRAP_SYSTEM_PROMPT,
+                user_prompt=user_prompt,
+                file_bytes=file_bytes,
+                mime_type=extracted.mime_type,
+                response_schema=RagAnalyzeResponse,
+            )
+            if llm_result is not None:
+                llm_result.doc_name = filename
+                if not llm_result.rag_references:
+                    llm_result.rag_references = rag_refs
+                return llm_result
+
+        result = self.analyze_document(
+            RagAnalyzeRequest(doc_name=filename, text=extracted.text)
+        )
+        if extracted.text and not result.extracted_text:
+            result.extracted_text = extracted.text[:6000]
+        return result
 
     def chat_with_document(self, req: RagChatRequest) -> RagChatResponse:
         query = f"{req.question} {req.document_text[:500]}"
