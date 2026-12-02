@@ -86,7 +86,7 @@ export default function FinGuardApp() {
     []
   );
 
-  // Sync financial health when switching Mock/Live mode
+  // Sync financial health & audit logs when switching Mock/Live mode
   useEffect(() => {
     apiService
       .getFinancialHealth()
@@ -101,6 +101,17 @@ export default function FinGuardApp() {
           'Không kết nối được Backend API',
           'Đang giữ dữ liệu gần nhất. Bật lại chế độ Mock để kiểm thử ngoại tuyến.'
         );
+      });
+
+    apiService
+      .fetchAuditLogs()
+      .then((logs) => {
+        if (Array.isArray(logs)) {
+          setAuditLogs(logs);
+        }
+      })
+      .catch(() => {
+        // Keep current audit logs on offline fallback
       });
   }, [useMock, pushToast]);
 
@@ -202,6 +213,7 @@ export default function FinGuardApp() {
         t.id === txId ? { ...t, status: 'VERIFIED' } : t
       ),
     }));
+    apiService.updateTransactionStatus(txId, 'VERIFIED').catch(() => {});
     pushToast('success', 'Đã xác nhận giao dịch chính chủ');
   };
 
@@ -212,6 +224,7 @@ export default function FinGuardApp() {
         t.id === tx.id ? { ...t, status: 'REPORTED' } : t
       ),
     }));
+    apiService.updateTransactionStatus(tx.id, 'REPORTED').catch(() => {});
     setActiveTab('ASSISTANT');
     setAssistantSubView('INCIDENT');
     pushToast(
@@ -278,6 +291,7 @@ export default function FinGuardApp() {
   };
 
   const handleWipeAllData = () => {
+    apiService.wipeMyData().catch(() => {});
     setLatestScan(null);
     setScanHistory([]);
     setActiveDoc(null);

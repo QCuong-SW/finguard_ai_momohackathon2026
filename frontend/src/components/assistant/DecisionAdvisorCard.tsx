@@ -141,7 +141,7 @@ export function DecisionAdvisorCard({
             <input
               type="number"
               min={10000}
-              step={100000}
+              step={10000}
               required
               value={amount}
               onChange={(e) => setAmount(e.target.value)}

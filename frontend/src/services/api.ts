@@ -21,7 +21,7 @@ import type {
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
-let runtimeUseMock = process.env.NEXT_PUBLIC_USE_MOCK !== 'false';
+let runtimeUseMock = process.env.NEXT_PUBLIC_USE_MOCK === 'true';
 
 export function getUseMockMode(): boolean {
   return runtimeUseMock;
@@ -33,7 +33,7 @@ export function setUseMockMode(enabled: boolean): void {
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 12000,
+  timeout: 30000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -322,6 +322,15 @@ export const apiService = {
     answer: string;
     citations: { source: string; page: string; excerpt: string }[];
   }> {
+    if (!runtimeUseMock) {
+      const response = await apiClient.post('/rag/chat', {
+        doc_name: doc.document_name,
+        document_id: doc.document_id,
+        question,
+      });
+      return response.data;
+    }
+
     await new Promise((res) => setTimeout(res, 550));
     const q = question.toLowerCase();
 
@@ -415,5 +424,26 @@ export const apiService = {
     }
     const response = await apiClient.post('/incidents/create-report', payload);
     return response.data;
+  },
+
+  async updateTransactionStatus(
+    txId: string,
+    status: 'PENDING_REVIEW' | 'VERIFIED' | 'REPORTED'
+  ): Promise<void> {
+    if (runtimeUseMock) return;
+    await apiClient.patch(`/finance/transactions/${txId}/status`, { status });
+  },
+
+  async fetchAuditLogs(): Promise<AuditLogItem[]> {
+    if (runtimeUseMock) {
+      return mockLibrary.audit_logs as AuditLogItem[];
+    }
+    const response = await apiClient.get('/privacy/audit-logs');
+    return response.data;
+  },
+
+  async wipeMyData(): Promise<void> {
+    if (runtimeUseMock) return;
+    await apiClient.delete('/privacy/my-data');
   },
 };

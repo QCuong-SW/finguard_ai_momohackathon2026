@@ -196,7 +196,7 @@ export function PrivacySecurityView({
           </p>
 
           <textarea
-            rows={3}
+            rows={4}
             value={piiTestText}
             onChange={(e) => setPiiTestText(e.target.value)}
             className="w-full rounded-xl border border-finguard-border bg-finguard-canvas px-3 py-2.5 text-xs text-finguard-ink focus:outline-none focus:bg-finguard-paper focus:border-finguard-plum"
