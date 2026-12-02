@@ -1,0 +1,171 @@
+{
+  "user_persona": {
+    "full_name": "Nguyễn Minh Anh",
+    "masked_phone": "098****123",
+    "unmasked_phone": "0987 654 123",
+    "masked_account": "**** **** 4756",
+    "unmasked_account": "1903 8821 4756",
+    "monthly_income": 15000000,
+    "safe_spending_limit": 5000000,
+    "risk_appetite": "MODERATE",
+    "risk_label": "Thận trọng vừa phải",
+    "emergency_fund": 12400000,
+    "spending_habits": [
+      { "category": "Thuê nhà & Hóa đơn", "amount": 5300000, "share": 42 },
+      { "category": "Ăn uống & Sinh hoạt", "amount": 2850000, "share": 23 },
+      { "category": "Chuyển khoản & Khác", "amount": 2599000, "share": 21 },
+      { "category": "Mua sắm & Giải trí", "amount": 1751000, "share": 14 }
+    ]
+  },
+  "scam_presets": [
+    {
+      "id": "preset_csgt",
+      "label": "Giả mạo CSGT phạt nguội",
+      "type": "TEXT",
+      "content": "Em là cán bộ phòng CSGT, thông báo anh/chị có biên phạt nguội 5.000.000đ vi phạm giao thông. Bấm vào link http://tra-cuu-phat-nguoi-cand.online/pay để nộp ngay trong 24h, nếu không sẽ khóa tài khoản ngân hàng và khởi tố hình sự!"
+    },
+    {
+      "id": "preset_momo",
+      "label": "Giả mạo nâng hạn mức ví",
+      "type": "URL",
+      "content": "https://momo-support-upgrade.xyz/xac-thuc-han-muc-50tr"
+    },
+    {
+      "id": "preset_safe",
+      "label": "Tin nhắn thông báo hợp lệ",
+      "type": "TEXT",
+      "content": "Cảm ơn bạn đã thanh toán hóa đơn điện tháng 11 mã PE0100029384 thành công qua ứng dụng MoMo. Không yêu cầu cung cấp OTP hay truy cập đường link ngoài."
+    }
+  ],
+  "knowledge_library": [
+    {
+      "id": "doc_loan_4412",
+      "title": "Hợp đồng vay tiêu dùng nhanh (Mẫu rủi ro cao)",
+      "category": "Hợp đồng vay",
+      "source": "Tài liệu người dùng tải lên",
+      "updated_at": "24/11/2026",
+      "summary": "Hạn mức 30.000.000đ kỳ hạn 12 tháng, ẩn điều khoản lãi suất thả nổi và phí tất toán 15%.",
+      "doc_type": "LOAN_CONTRACT",
+      "sample_result": {
+        "document_id": "doc_loan_4412",
+        "document_name": "Hop_Dong_Vay_Tieu_Dung_Nhanh.pdf",
+        "doc_type": "LOAN_CONTRACT",
+        "risk_rating": "HIGH_RISK",
+        "summary": "Hợp đồng vay tiêu dùng hạn mức 30.000.000đ trong 12 tháng. Có nhiều điều khoản bất lợi về lãi suất thả nổi và biểu phí phạt mập mờ.",
+        "hidden_traps": [
+          {
+            "category": "Lãi suất ngầm",
+            "clause_snippet": "Lãi suất ưu đãi 0.99%/tháng cho 3 tháng đầu, sau đó áp dụng biểu phí điều chỉnh theo chính sách từng thời kỳ.",
+            "trap_warning": "Bẫy lãi thả nổi: Sau 3 tháng đầu, lãi suất thực tế có thể vọt lên 45% - 60%/năm nhưng không ghi rõ mức trần.",
+            "page_ref": "Trang 3, Điều 4.1"
+          },
+          {
+            "category": "Phí tất toán trước hạn",
+            "clause_snippet": "Bên vay nếu thanh toán trước thời hạn sẽ chịu phí vi phạm hợp đồng tương đương 15% trên dư nợ còn lại.",
+            "trap_warning": "Phí phạt cao bất thường: Mức 15% cao gấp 3 lần thông lệ thị trường (thường 3% - 5%).",
+            "page_ref": "Trang 5, Điều 7.3"
+          }
+        ],
+        "suggested_questions": [
+          "Tổng số tiền lãi và gốc tôi phải trả sau 12 tháng là bao nhiêu?",
+          "Nếu tôi chậm trả 3 ngày thì bị tính phí phạt thế nào?",
+          "Hợp đồng này có cho phép bên cho vay gọi điện cho người thân không?"
+        ]
+      }
+    },
+    {
+      "id": "doc_credit_209",
+      "title": "Điều khoản mở thẻ tín dụng hoàn tiền",
+      "category": "Điều khoản thẻ",
+      "source": "Thư viện mẫu FinGuard",
+      "updated_at": "20/11/2026",
+      "summary": "Biểu phí thường niên, cách tính lãi khi trả tối thiểu và điều kiện miễn lãi 45 ngày.",
+      "doc_type": "CREDIT_TERMS",
+      "sample_result": {
+        "document_id": "doc_credit_209",
+        "document_name": "Dieu_Khoan_The_Tin_Dung_Hoan_Tien.pdf",
+        "doc_type": "CREDIT_TERMS",
+        "risk_rating": "MEDIUM_RISK",
+        "summary": "Thẻ tín dụng miễn lãi tối đa 45 ngày, hoàn tiền 5% tối đa 300.000đ/kỳ. Cần chú ý điều khoản tính lãi ngược toàn bộ dư nợ nếu trả thiếu 1 đồng.",
+        "hidden_traps": [
+          {
+            "category": "Mất miễn lãi toàn kỳ",
+            "clause_snippet": "Trường hợp chủ thẻ thanh toán thấp hơn toàn bộ dư nợ sao kê, lãi suất 31%/năm sẽ được tính từ ngày phát sinh giao dịch.",
+            "trap_warning": "Trả thiếu dù rất nhỏ vẫn bị tính lãi ngược trên toàn bộ số tiền chi tiêu kể từ ngày quẹt thẻ.",
+            "page_ref": "Trang 2, Mục II.3"
+          },
+          {
+            "category": "Phí rút tiền mặt tại ATM",
+            "clause_snippet": "Phí ứng tiền mặt bằng 4% giá trị giao dịch (tối thiểu 100.000đ) và áp dụng lãi suất ngay tại thời điểm rút.",
+            "trap_warning": "Rút tiền mặt thẻ tín dụng không được miễn lãi và chịu phí 4% ngay lập tức.",
+            "page_ref": "Trang 4, Biểu phí 1.4"
+          }
+        ],
+        "suggested_questions": [
+          "Điều kiện để được miễn phí thường niên năm thứ hai là gì?",
+          "Nếu tôi chỉ thanh toán số tiền tối thiểu 5% thì tiền lãi tính ra sao?",
+          "Hạn mức hoàn tiền tối đa mỗi tháng áp dụng cho danh mục nào?"
+        ]
+      }
+    },
+    {
+      "id": "doc_ncsc_handbook",
+      "title": "Cẩm nang nhận diện 24 hình thức lừa đảo trực tuyến (NCSC)",
+      "category": "Quy định & Cảnh báo",
+      "source": "Cục An toàn thông tin (NCSC)",
+      "updated_at": "15/11/2026",
+      "summary": "Tổng hợp dấu hiệu mạo danh cơ quan công an, SMS Brandname giả và quy trình khóa khẩn cấp khi lộ OTP.",
+      "doc_type": "REGULATION_GUIDE",
+      "sample_result": {
+        "document_id": "doc_ncsc_handbook",
+        "document_name": "ncsc_scam_handbook.pdf",
+        "doc_type": "REGULATION_GUIDE",
+        "risk_rating": "LOW_RISK",
+        "summary": "Tài liệu tham chiếu chính thức từ NCSC hướng dẫn nguyên tắc 3 KHÔNG: Không bấm link lạ, không cài file .apk ngoài kho ứng dụng, không đọc mã OTP cho bất kỳ ai.",
+        "hidden_traps": [
+          {
+            "category": "Cài ứng dụng dịch vụ công giả (.apk)",
+            "clause_snippet": "Đối tượng yêu cầu tải tệp cài đặt ngoài Google Play có cấp quyền Trợ năng (Accessibility) để chiếm quyền điều khiển điện thoại.",
+            "trap_warning": "Quyền Accessibility cho phép mã độc tự đọc tin nhắn OTP và thao tác chuyển tiền trên ví điện tử.",
+            "page_ref": "Trang 11, Mục 3.2"
+          }
+        ],
+        "suggested_questions": [
+          "Làm gì trong 15 phút đầu nếu lỡ nhập mật khẩu vào link giả mạo?",
+          "Cơ quan công an có yêu cầu nộp tiền xác minh qua Zalo không?",
+          "Cần chuẩn bị những bằng chứng nào khi trình báo lừa đảo?"
+        ]
+      }
+    }
+  ],
+  "audit_logs": [
+    {
+      "id": "aud_01",
+      "action": "PII_MASK",
+      "detail": "Tự động che 1 số điện thoại và 1 số tài khoản trước khi gửi AI phân tích",
+      "ip_address_masked": "14.161.***.42",
+      "created_at": "24/11/2026 10:32"
+    },
+    {
+      "id": "aud_02",
+      "action": "SCAN",
+      "detail": "Hoàn tất phân tích XAI tin nhắn giả mạo CSGT (Điểm rủi ro: 92/100)",
+      "ip_address_masked": "14.161.***.42",
+      "created_at": "24/11/2026 10:18"
+    },
+    {
+      "id": "aud_03",
+      "action": "EXPORT",
+      "detail": "Đóng gói hồ sơ sự cố INC-20261124-998 sẵn sàng trình báo",
+      "ip_address_masked": "14.161.***.42",
+      "created_at": "24/11/2026 09:50"
+    },
+    {
+      "id": "aud_04",
+      "action": "LOGIN",
+      "detail": "Đăng nhập phiên bảo mật bằng JWT token",
+      "ip_address_masked": "14.161.***.42",
+      "created_at": "24/11/2026 08:12"
+    }
+  ]
+}

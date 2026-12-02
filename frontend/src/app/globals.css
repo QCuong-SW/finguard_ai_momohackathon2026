@@ -3,12 +3,69 @@
 @tailwind utilities;
 
 :root {
-  --background: #0f172a;
-  --foreground: #f8fafc;
+  --surface-canvas: #f7f8fa;
+  --surface-paper: #ffffff;
+  --ink-primary: #121826;
+  --ink-secondary: #526077;
+  --brand-plum: #a50064;
+  --signal-safe: #0f766e;
+  --signal-alert: #c81e3a;
+  --signal-warn: #b45309;
+  --border-subtle: #e4e8ef;
 }
 
-body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+@layer base {
+  html {
+    background-color: var(--surface-canvas);
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background-color: var(--surface-canvas);
+    color: var(--ink-primary);
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes gaugeReveal {
+  from {
+    stroke-dashoffset: 251.2;
+  }
+}
+
+.animate-gauge {
+  animation: gaugeReveal 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-gauge {
+    animation: none;
+  }
+}
+
+/* Official printable incident report dossier styling */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .print-dossier {
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+  }
 }
