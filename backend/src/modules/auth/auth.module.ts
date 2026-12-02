@@ -6,10 +6,11 @@ import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { User } from '../users/entities/user.entity';
 import { UserPersona } from '../users/entities/user-persona.entity';
+import { isPostgresEnabled } from '../../common/storage/storage.config';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([User, UserPersona]),
+    ...(isPostgresEnabled() ? [TypeOrmModule.forFeature([User, UserPersona])] : []),
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],

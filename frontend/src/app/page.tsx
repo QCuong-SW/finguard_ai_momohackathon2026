@@ -1,374 +1,406 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { apiService } from '@/services/api';
-import { 
-  ShieldAlert, 
-  ShieldCheck, 
-  AlertTriangle, 
-  FileText, 
-  Sparkles, 
-  Search, 
-  ExternalLink, 
-  Lock, 
-  FileDown, 
-  TrendingDown, 
-  DollarSign 
-} from 'lucide-react';
+import mockFinance from '@/services/mockData/mockFinance.json';
+import mockIncident from '@/services/mockData/mockIncident.json';
+import { AppShell } from '@/components/layout/AppShell';
+import { ToastContainer } from '@/components/layout/ToastContainer';
+import { OverviewView } from '@/components/overview/OverviewView';
+import { ScamScannerView } from '@/components/scam/ScamScannerView';
+import { FinanceRadarView } from '@/components/finance/FinanceRadarView';
+import { RagStudioView } from '@/components/rag/RagStudioView';
+import { AssistantIncidentView } from '@/components/assistant/AssistantIncidentView';
+import { PrivacySecurityView } from '@/components/privacy/PrivacySecurityView';
+import { SensitiveFieldProvider } from '@/components/privacy/SensitiveFieldContext';
+import type {
+  ActiveTab,
+  AuditLogItem,
+  FinancialHealthData,
+  IncidentReport,
+  RagDocumentResult,
+  ScamScanResult,
+  ToastItem,
+  TransactionItem,
+} from '@/types/finguard';
 
-export default function Dashboard() {
-  const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'SCAM' | 'FINANCE' | 'RAG' | 'ADVISOR'>('OVERVIEW');
+export default function FinGuardApp() {
+  const [activeTab, setActiveTab] = useState<ActiveTab>('OVERVIEW');
+  const [assistantSubView, setAssistantSubView] = useState<
+    'ADVISOR' | 'INCIDENT'
+  >('ADVISOR');
 
-  // State Scam
-  const [scamInput, setScamInput] = useState('');
-  const [scamResult, setScamResult] = useState<any>(null);
-  const [isScanning, setIsScanning] = useState(false);
+  const [cardFrozen, setCardFrozen] = useState(false);
 
-  // State Finance
-  const [financeData, setFinanceData] = useState<any>(null);
+  // Domain States
+  const persona = apiService.getPersona();
+  const [financeData, setFinanceData] = useState<FinancialHealthData>(
+    mockFinance as FinancialHealthData
+  );
+  const [latestScan, setLatestScan] = useState<ScamScanResult | null>(null);
+  const [scanHistory, setScanHistory] = useState<ScamScanResult[]>([]);
+  const [activeDoc, setActiveDoc] = useState<RagDocumentResult | null>(null);
+  const [incidentReport, setIncidentReport] = useState<IncidentReport | null>(
+    mockIncident as IncidentReport
+  );
+  const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>(() =>
+    apiService.getAuditLogs()
+  );
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
 
-  // State RAG
-  const [ragResult, setRagResult] = useState<any>(null);
-  const [analyzingDoc, setAnalyzingDoc] = useState(false);
+  const pushToast = useCallback(
+    (tone: ToastItem['tone'], title: string, description?: string) => {
+      const id = `t_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      setToasts((prev) => [...prev.slice(-2), { id, tone, title, description }]);
+      setTimeout(() => {
+        setToasts((prev) => prev.filter((item) => item.id !== id));
+      }, 4500);
+    },
+    []
+  );
 
-  // State Advisor
-  const [spendAmount, setSpendAmount] = useState('4200000');
-  const [advisorResult, setAdvisorResult] = useState<any>(null);
-  const [gettingAdvice, setGettingAdvice] = useState(false);
+  const appendAudit = useCallback(
+    (action: AuditLogItem['action'], detail: string) => {
+      const now = new Date();
+      const stamp = `${now.toLocaleDateString('vi-VN')} ${now.toLocaleTimeString(
+        'vi-VN',
+        { hour: '2-digit', minute: '2-digit' }
+      )}`;
+      setAuditLogs((prev) => [
+        {
+          id: `aud_${Date.now()}`,
+          action,
+          detail,
+          ip_address_masked: '14.161.***.42',
+          created_at: stamp,
+        },
+        ...prev,
+      ]);
+    },
+    []
+  );
 
-  // Load finance data on mount
+  // Sync financial health & security activity from service
   useEffect(() => {
-    apiService.getFinancialHealth().then(setFinanceData);
+    apiService
+      .getFinancialHealth()
+      .then((data) => {
+        if (data && data.recent_transactions) {
+          setFinanceData(data);
+        }
+      })
+      .catch(() => {
+        // Keep cached data seamlessly when service is temporarily unreachable
+      });
+
+    apiService
+      .fetchAuditLogs()
+      .then((logs) => {
+        if (Array.isArray(logs)) {
+          setAuditLogs(logs);
+        }
+      })
+      .catch(() => {});
   }, []);
 
-  const handleScanScam = async () => {
-    if (!scamInput.trim()) return;
-    setIsScanning(true);
-    try {
-      const res = await apiService.scanContent('TEXT', scamInput);
-      setScamResult(res);
-    } finally {
-      setIsScanning(false);
+  const handleFieldToggle = useCallback(
+    (fieldId: string, masked: boolean, label?: string) => {
+      const targetName = label || fieldId;
+      appendAudit(
+        'PII_MASK',
+        masked
+          ? `Đã ẩn riêng mục "${targetName}"`
+          : `Đã hiển thị riêng mục "${targetName}"`
+      );
+    },
+    [appendAudit]
+  );
+
+  const handleMasterToggle = useCallback(
+    (masked: boolean) => {
+      appendAudit(
+        'PII_MASK',
+        masked
+          ? 'Bật chế độ che toàn bộ thông tin nhạy cảm trên giao diện'
+          : 'Mở hiển thị toàn bộ thông tin nhạy cảm trên giao diện'
+      );
+      pushToast(
+        'info',
+        masked ? 'Đã ẩn toàn bộ thông tin nhạy cảm' : 'Đã hiện toàn bộ thông tin'
+      );
+    },
+    [appendAudit, pushToast]
+  );
+
+  const handleNavigate = (
+    tab: ActiveTab,
+    subView?: 'ADVISOR' | 'INCIDENT'
+  ) => {
+    setActiveTab(tab);
+    if (tab === 'ASSISTANT' && subView) {
+      setAssistantSubView(subView);
+    }
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
-  const handleAnalyzeMockDoc = async () => {
-    setAnalyzingDoc(true);
-    try {
-      const res = await apiService.analyzeDocument('Hop_Dong_Vay_Tieu_Dung_Nhanh.pdf');
-      setRagResult(res);
-    } finally {
-      setAnalyzingDoc(false);
+  const handleScanComplete = (result: ScamScanResult) => {
+    setLatestScan(result);
+    setScanHistory((prev) => {
+      const withoutDup = prev.filter((item) => item.scan_id !== result.scan_id);
+      return [result, ...withoutDup].slice(0, 6);
+    });
+    appendAudit(
+      'SCAN',
+      `Phân tích rủi ro ${result.scan_id} (Điểm: ${result.risk_score}/100 - ${result.risk_level})`
+    );
+    if (result.risk_level === 'CRITICAL') {
+      pushToast(
+        'danger',
+        `Cảnh báo nguy hiểm cao (${result.risk_score}/100)`,
+        'Tuyệt đối không truy cập liên kết hoặc cung cấp mã OTP.'
+      );
+    } else if (result.risk_level === 'SAFE') {
+      pushToast(
+        'success',
+        'Nội dung an toàn',
+        'Không phát hiện dấu hiệu thao túng hay liên kết giả mạo.'
+      );
     }
   };
 
-  const handleGetAdvice = async () => {
-    setGettingAdvice(true);
-    try {
-      const res = await apiService.getAdvisorDecision({
-        amount: Number(spendAmount),
-        category: 'Mua sắm / Điện tử',
-        notes: 'Mua trả góp',
-      });
-      setAdvisorResult(res);
-    } finally {
-      setGettingAdvice(false);
+  const handleCreateIncidentFromScan = (scan: ScamScanResult) => {
+    setLatestScan(scan);
+    setActiveTab('ASSISTANT');
+    setAssistantSubView('INCIDENT');
+    pushToast(
+      'warning',
+      'Đã đính kèm bằng chứng quét vào Hồ sơ sự cố',
+      'Kiểm tra lại thông tin và bấm Tạo bộ hồ sơ trình báo.'
+    );
+  };
+
+  const handleVerifySafe = (txId: string) => {
+    setFinanceData((prev) => ({
+      ...prev,
+      recent_transactions: prev.recent_transactions.map((t) =>
+        t.id === txId ? { ...t, status: 'VERIFIED' } : t
+      ),
+    }));
+    apiService.updateTransactionStatus(txId, 'VERIFIED').catch(() => {});
+    pushToast('success', 'Đã xác nhận giao dịch chính chủ');
+  };
+
+  const handleReportFraud = (tx: TransactionItem) => {
+    setFinanceData((prev) => ({
+      ...prev,
+      recent_transactions: prev.recent_transactions.map((t) =>
+        t.id === tx.id ? { ...t, status: 'REPORTED' } : t
+      ),
+    }));
+    apiService.updateTransactionStatus(tx.id, 'REPORTED').catch(() => {});
+    setActiveTab('ASSISTANT');
+    setAssistantSubView('INCIDENT');
+    pushToast(
+      'danger',
+      'Đã đưa giao dịch nghi vấn vào Hồ sơ sự cố',
+      `Khoản chi ${tx.amount.toLocaleString('vi-VN')} đ tới ${tx.recipient} đã được gắn cờ.`
+    );
+  };
+
+  const handleFreezeCard = (tx?: TransactionItem) => {
+    setCardFrozen((prev) => {
+      const next = tx ? true : !prev;
+      pushToast(
+        next ? 'danger' : 'success',
+        next ? 'Đã khóa thẻ tạm thời' : 'Đã mở khóa lại thẻ thanh toán',
+        next
+          ? 'Mọi giao dịch thẻ trực tuyến và chuyển khoản nhanh đã được tạm dừng.'
+          : 'Thẻ thanh toán đã sẵn sàng hoạt động trở lại.'
+      );
+      return next;
+    });
+  };
+
+  const handleAddTransaction = async (payload: {
+    amount: number;
+    category: string;
+    recipient: string;
+  }) => {
+    const newTx = await apiService.addTransaction(payload);
+    setFinanceData((prev) => {
+      const newSpent = prev.spent_this_month + newTx.amount;
+      const newPct = Math.min(
+        100,
+        Math.round((newSpent / prev.monthly_budget) * 100)
+      );
+      return {
+        ...prev,
+        balance: Math.max(0, prev.balance - newTx.amount),
+        spent_this_month: newSpent,
+        burn_rate: {
+          ...prev.burn_rate,
+          budget_spent_percent: newPct,
+          status:
+            newPct > 100
+              ? 'OVER_BUDGET'
+              : newPct > prev.burn_rate.days_passed_percent + 15
+              ? 'FAST_BURN_WARNING'
+              : 'ON_TRACK',
+          message: `Bạn đã tiêu ${newPct}% ngân sách tháng sau giao dịch mới ghi nhận.`,
+        },
+        recent_transactions: [newTx, ...prev.recent_transactions],
+      };
+    });
+
+    if (newTx.is_anomaly) {
+      pushToast(
+        'warning',
+        'Radar phát hiện giao dịch vượt ngưỡng an toàn',
+        newTx.anomaly_reason || undefined
+      );
+    } else {
+      pushToast('success', 'Đã ghi nhận giao dịch mới');
     }
   };
+
+  const handleWipeAllData = () => {
+    apiService.wipeMyData().catch(() => {});
+    setLatestScan(null);
+    setScanHistory([]);
+    setActiveDoc(null);
+    setIncidentReport(null);
+    setAuditLogs([
+      {
+        id: `aud_wipe_${Date.now()}`,
+        action: 'DATA_DELETE',
+        detail: 'Người dùng đã thực hiện xóa toàn bộ dữ liệu cá nhân của phiên',
+        ip_address_masked: '14.161.***.42',
+        created_at: new Date().toLocaleTimeString('vi-VN', {
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+      },
+    ]);
+    pushToast(
+      'success',
+      'Đã xóa sạch dữ liệu cá nhân',
+      'Lịch sử quét, tài liệu phân tích và hồ sơ sự cố tạm đã được gỡ bỏ.'
+    );
+  };
+
+  const pendingAnomalyCount = financeData.recent_transactions.filter(
+    (t) => t.is_anomaly && t.status !== 'VERIFIED'
+  ).length;
+
+  const flaggedTransactions = financeData.recent_transactions.filter(
+    (t) => t.is_anomaly && t.status !== 'VERIFIED'
+  );
 
   return (
-    <div className="space-y-6">
-      {/* Navigation Tabs */}
-      <div className="flex gap-2 overflow-x-auto pb-2 border-b border-slate-800 text-sm">
-        <button
-          onClick={() => setActiveTab('OVERVIEW')}
-          className={`px-3 py-1.5 rounded-lg font-medium transition ${
-            activeTab === 'OVERVIEW' ? 'bg-pink-600 text-white' : 'text-slate-400 hover:bg-slate-900'
-          }`}
-        >
-          📊 Tổng quan
-        </button>
-        <button
-          onClick={() => setActiveTab('SCAM')}
-          className={`px-3 py-1.5 rounded-lg font-medium transition ${
-            activeTab === 'SCAM' ? 'bg-pink-600 text-white' : 'text-slate-400 hover:bg-slate-900'
-          }`}
-        >
-          🛡️ Quét Lừa đảo (AI Scam)
-        </button>
-        <button
-          onClick={() => setActiveTab('FINANCE')}
-          className={`px-3 py-1.5 rounded-lg font-medium transition ${
-            activeTab === 'FINANCE' ? 'bg-pink-600 text-white' : 'text-slate-400 hover:bg-slate-900'
-          }`}
-        >
-          🚨 Radar Biến động Dòng tiền
-        </button>
-        <button
-          onClick={() => setActiveTab('RAG')}
-          className={`px-3 py-1.5 rounded-lg font-medium transition ${
-            activeTab === 'RAG' ? 'bg-pink-600 text-white' : 'text-slate-400 hover:bg-slate-900'
-          }`}
-        >
-          📚 RAG Bóc tách Hợp đồng
-        </button>
-        <button
-          onClick={() => setActiveTab('ADVISOR')}
-          className={`px-3 py-1.5 rounded-lg font-medium transition ${
-            activeTab === 'ADVISOR' ? 'bg-pink-600 text-white' : 'text-slate-400 hover:bg-slate-900'
-          }`}
-        >
-          🤖 Cố vấn Chi tiêu (Persona)
-        </button>
-      </div>
+    <SensitiveFieldProvider
+      onFieldToggle={handleFieldToggle}
+      onMasterToggle={handleMasterToggle}
+    >
+      <AppShell
+        activeTab={activeTab}
+        onTabChange={(tab) => handleNavigate(tab)}
+        anomalyCount={pendingAnomalyCount}
+        persona={persona}
+      >
+        {activeTab === 'OVERVIEW' && (
+          <OverviewView
+            financeData={financeData}
+            persona={persona}
+            onNavigate={handleNavigate}
+            onQuickScanComplete={handleScanComplete}
+            onVerifySafe={handleVerifySafe}
+            onReportFraud={handleReportFraud}
+            onFreezeCard={handleFreezeCard}
+          />
+        )}
 
-      {/* TAB 1: OVERVIEW */}
-      {activeTab === 'OVERVIEW' && (
-        <div className="space-y-6">
-          {/* Hero Banner */}
-          <div className="bg-gradient-to-r from-pink-950/60 to-slate-900 border border-pink-900/40 rounded-2xl p-6">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div>
-                <span className="text-xs uppercase tracking-wider text-pink-400 font-bold">Lá chắn tài chính thông minh</span>
-                <h2 className="text-2xl font-bold text-white mt-1">Sức khỏe & An toàn Tài chính: 85/100</h2>
-                <p className="text-slate-400 text-sm mt-1">Đang chủ động bảo vệ trước 2 tín hiệu bất thường trong ngày.</p>
-              </div>
-              <button
-                onClick={() => setActiveTab('SCAM')}
-                className="px-4 py-2.5 rounded-xl bg-pink-600 hover:bg-pink-500 font-semibold text-white flex items-center gap-2 shadow-lg shadow-pink-600/30 transition text-sm"
-              >
-                <Search size={16} /> Quét nhanh tin nhắn / link lạ
-              </button>
-            </div>
-          </div>
+        {activeTab === 'SCAM' && (
+          <ScamScannerView
+            latestScan={latestScan}
+            scanHistory={scanHistory}
+            onScanComplete={handleScanComplete}
+            onCreateIncidentFromScan={handleCreateIncidentFromScan}
+          />
+        )}
 
-          {/* Quick Metrics Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
-              <div className="flex items-center justify-between text-slate-400 text-xs mb-2">
-                <span>RADAR BIẾN ĐỘNG DÒNG TIỀN</span>
-                <AlertTriangle size={16} className="text-amber-500" />
-              </div>
-              <div className="text-xl font-bold text-amber-400">2 khoản chi lạ</div>
-              <p className="text-xs text-slate-400 mt-1">Giao dịch 2.500.000đ phát sinh lúc 02:15 sáng.</p>
-            </div>
+        {activeTab === 'FINANCE' && (
+          <FinanceRadarView
+            financeData={financeData}
+            persona={persona}
+            cardFrozen={cardFrozen}
+            onAddTransaction={handleAddTransaction}
+            onVerifySafe={handleVerifySafe}
+            onReportFraud={handleReportFraud}
+            onFreezeCard={handleFreezeCard}
+          />
+        )}
 
-            <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
-              <div className="flex items-center justify-between text-slate-400 text-xs mb-2">
-                <span>TỐC ĐỘ TIÊU NGÂN SÁCH (BURN RATE)</span>
-                <TrendingDown size={16} className="text-rose-500" />
-              </div>
-              <div className="text-xl font-bold text-rose-400">72% / 12 ngày</div>
-              <p className="text-xs text-slate-400 mt-1">Cảnh báo: Tiêu nhanh hơn mức trung bình 32%.</p>
-            </div>
+        {activeTab === 'RAG' && (
+          <RagStudioView
+            activeDoc={activeDoc}
+            onDocAnalyzed={(doc) => {
+              setActiveDoc(doc);
+              pushToast(
+                'info',
+                `Đã bóc tách ${doc.document_name}`,
+                `Phát hiện ${doc.hidden_traps.length} điểm cảnh báo trong văn bản.`
+              );
+            }}
+          />
+        )}
 
-            <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
-              <div className="flex items-center justify-between text-slate-400 text-xs mb-2">
-                <span>HỒ SƠ USER PERSONA</span>
-                <Sparkles size={16} className="text-emerald-400" />
-              </div>
-              <div className="text-xl font-bold text-emerald-400">Thận trọng vừa phải</div>
-              <p className="text-xs text-slate-400 mt-1">Ngưỡng chi tiêu an toàn: 5.000.000đ/khoản.</p>
-            </div>
-          </div>
-        </div>
-      )}
+        {activeTab === 'ASSISTANT' && (
+          <AssistantIncidentView
+            subView={assistantSubView}
+            onSubViewChange={setAssistantSubView}
+            persona={persona}
+            linkedDocName={activeDoc?.document_name || null}
+            incidentReport={incidentReport}
+            linkedScan={latestScan}
+            flaggedTransactions={flaggedTransactions}
+            onReportGenerated={(report) => {
+              setIncidentReport(report);
+              appendAudit(
+                'EXPORT',
+                `Đóng gói hồ sơ sự cố ${report.incident_code}`
+              );
+              pushToast(
+                'success',
+                `Đã tạo hồ sơ ${report.incident_code}`,
+                'Sẵn sàng in PDF hoặc tải tệp JSON trình báo.'
+              );
+            }}
+            onAdvisorOptionChosen={(option) => {
+              pushToast('success', 'Đã lưu phương án tài chính', option);
+            }}
+            onExportSuccess={(format) => {
+              appendAudit('EXPORT', `Xuất hồ sơ sự cố dạng ${format}`);
+              pushToast('success', `Đã xuất ${format}`);
+            }}
+          />
+        )}
 
-      {/* TAB 2: SCAM SCANNER */}
-      {activeTab === 'SCAM' && (
-        <div className="space-y-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-            <h3 className="font-bold text-lg flex items-center gap-2 text-white">
-              <ShieldAlert className="text-pink-500" /> Máy quét Lừa đảo & Thao túng Tâm lý (AI Scam Intelligence)
-            </h3>
-            <p className="text-sm text-slate-400">
-              Dán nội dung tin nhắn, SMS Brandname, đường dẫn URL hoặc đoạn chat để AI giải mã bẫy tâm lý.
-            </p>
+        {activeTab === 'PRIVACY' && (
+          <PrivacySecurityView
+            auditLogs={auditLogs}
+            onWipeAllData={handleWipeAllData}
+          />
+        )}
+      </AppShell>
 
-            <textarea
-              rows={4}
-              value={scamInput}
-              onChange={(e) => setScamInput(e.target.value)}
-              placeholder="Ví dụ: Em là cán bộ CSGT thông báo phạt nguội 5 triệu, bấm link http://tra-cuu-phat-nguoi.online/pay nộp ngay trong 24h nếu không sẽ khóa tài khoản..."
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-pink-500 transition"
-            />
-
-            <div className="flex gap-2">
-              <button
-                onClick={handleScanScam}
-                disabled={isScanning}
-                className="px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-500 font-semibold text-white text-sm flex items-center gap-2 transition disabled:opacity-50"
-              >
-                {isScanning ? 'Đang phân tích kịch bản...' : 'Quét ngay với AI'}
-              </button>
-              <button
-                onClick={() => setScamInput('Em là CSGT thông báo phạt nguội 5.000.000đ, bấm link http://tra-cuu-phat-nguoi-cand.online/pay nộp ngay trong 24h nếu không sẽ khởi tố!')}
-                className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 transition"
-              >
-                Nạp mẫu lừa đảo giả danh công an
-              </button>
-            </div>
-          </div>
-
-          {/* Scam Result Box */}
-          {scamResult && (
-            <div className="bg-slate-900 border border-red-500/40 rounded-2xl p-5 space-y-4">
-              <div className="flex items-center justify-between">
-                <span className="px-3 py-1 rounded-full bg-red-500/10 text-red-400 border border-red-500/30 text-xs font-bold uppercase tracking-wider">
-                  Mức độ nguy hiểm: {scamResult.risk_level} ({scamResult.risk_score}/100)
-                </span>
-                <span className="text-xs text-slate-500">Scan ID: {scamResult.scan_id}</span>
-              </div>
-
-              <h4 className="font-semibold text-white text-base">{scamResult.summary}</h4>
-
-              {/* Explainable AI Badges */}
-              <div className="space-y-2">
-                <p className="text-xs font-semibold text-pink-400 uppercase tracking-wider">Chiêu trò thao túng tâm lý phát hiện:</p>
-                <div className="space-y-2">
-                  {scamResult.psychological_manipulation?.map((item: any, idx: number) => (
-                    <div key={idx} className="bg-slate-950 border border-slate-800 p-3 rounded-xl text-xs space-y-1">
-                      <div className="font-bold text-amber-400">{item.tactic}</div>
-                      <div className="text-slate-400 italic">" {item.evidence} "</div>
-                      <div className="text-slate-300">{item.explanation}</div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Action Checklist */}
-              <div className="bg-slate-950/80 border border-emerald-500/20 p-4 rounded-xl space-y-2">
-                <p className="text-xs font-bold text-emerald-400 uppercase">Checklist hành động an toàn ngay lúc này:</p>
-                <ul className="text-xs text-slate-300 space-y-1 list-disc list-inside">
-                  {scamResult.actionable_checklist?.map((action: string, idx: number) => (
-                    <li key={idx}>{action}</li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* TAB 3: FINANCE RADAR */}
-      {activeTab === 'FINANCE' && financeData && (
-        <div className="space-y-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-            <h3 className="font-bold text-lg text-white">Radar Phát hiện Biến động Bất thường & Tốc độ Tiêu Ngân sách</h3>
-            
-            <div className="bg-amber-500/10 border border-amber-500/30 p-4 rounded-xl text-amber-300 text-sm">
-              ⚠️ {financeData.burn_rate?.message}
-            </div>
-
-            <div className="space-y-3">
-              <h4 className="text-xs font-semibold uppercase text-slate-400">Các giao dịch lệch chuẩn cần kiểm tra:</h4>
-              {financeData.recent_transactions?.filter((t: any) => t.is_anomaly).map((tx: any) => (
-                <div key={tx.id} className="bg-slate-950 border border-slate-800 p-4 rounded-xl flex items-center justify-between">
-                  <div>
-                    <div className="font-bold text-white text-sm">{tx.recipient}</div>
-                    <div className="text-xs text-red-400 mt-0.5">{tx.anomaly_reason}</div>
-                    <div className="text-xs text-slate-500 mt-1">{tx.timestamp}</div>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-base font-bold text-white">{Number(tx.amount).toLocaleString('vi-VN')} đ</span>
-                    <button className="block mt-2 text-xs text-pink-400 hover:underline">Xác nhận chính chủ</button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* TAB 4: RAG DOCUMENT */}
-      {activeTab === 'RAG' && (
-        <div className="space-y-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-            <h3 className="font-bold text-lg text-white flex items-center gap-2">
-              <FileText className="text-pink-500" /> RAG Studio – Bóc tách Hợp đồng & Chỉ điểm "Bẫy chữ nhỏ"
-            </h3>
-            <p className="text-sm text-slate-400">
-              Công nghệ Retrieval-Augmented Generation đọc sâu từng trang hợp đồng vay, điều khoản thẻ tín dụng để vạch trần lãi suất ngầm và phí phạt cao.
-            </p>
-
-            <button
-              onClick={handleAnalyzeMockDoc}
-              disabled={analyzingDoc}
-              className="px-4 py-2.5 rounded-xl bg-pink-600 hover:bg-pink-500 text-white font-semibold text-sm transition"
-            >
-              {analyzingDoc ? 'Đang đọc và phân tích RAG...' : 'Bóc tách file mẫu: Hop_Dong_Vay_Tieu_Dung.pdf'}
-            </button>
-          </div>
-
-          {ragResult && (
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-              <div className="flex items-center justify-between">
-                <h4 className="font-bold text-white">{ragResult.document_name}</h4>
-                <span className="px-2.5 py-1 rounded-full bg-red-500/10 text-red-400 text-xs font-bold border border-red-500/20">
-                  {ragResult.risk_rating}
-                </span>
-              </div>
-              <p className="text-xs text-slate-300">{ragResult.summary}</p>
-
-              <div className="space-y-2">
-                <p className="text-xs font-bold uppercase text-amber-400">Bẫy chữ nhỏ phát hiện được:</p>
-                {ragResult.hidden_traps?.map((trap: any, idx: number) => (
-                  <div key={idx} className="bg-slate-950 border border-slate-800 p-3 rounded-xl text-xs space-y-1">
-                    <div className="font-bold text-red-400">{trap.category}</div>
-                    <div className="text-slate-400 italic">" {trap.clause_snippet} "</div>
-                    <div className="text-amber-300">{trap.trap_warning}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* TAB 5: PERSONA ADVISOR */}
-      {activeTab === 'ADVISOR' && (
-        <div className="space-y-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-            <h3 className="font-bold text-lg text-white flex items-center gap-2">
-              <Sparkles className="text-pink-500" /> Cố vấn Quyết định & Chi tiêu (Dựa trên Đặc trưng User Persona)
-            </h3>
-            <p className="text-sm text-slate-400">
-              Nhập khoản chi hoặc gói tài chính bạn đang đắn đo. AI sẽ đối chiếu với thu nhập và chu kỳ hóa đơn của bạn để đưa ra lời khuyên.
-            </p>
-
-            <div className="flex gap-2">
-              <input
-                type="number"
-                value={spendAmount}
-                onChange={(e) => setSpendAmount(e.target.value)}
-                className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-pink-500"
-                placeholder="Số tiền dự chi..."
-              />
-              <button
-                onClick={handleGetAdvice}
-                disabled={gettingAdvice}
-                className="px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-500 text-white font-semibold text-sm transition"
-              >
-                {gettingAdvice ? 'Đang tính toán...' : 'Xin lời khuyên của FinGuard'}
-              </button>
-            </div>
-          </div>
-
-          {advisorResult && (
-            <div className="bg-slate-900 border border-pink-500/40 rounded-2xl p-5 space-y-4">
-              <span className="px-3 py-1 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/30 text-xs font-bold">
-                Khuyến nghị: {advisorResult.recommendation}
-              </span>
-              <h4 className="font-bold text-white text-base">{advisorResult.headline}</h4>
-              <div className="bg-slate-950 p-4 rounded-xl text-xs text-slate-300 space-y-1.5">
-                <p>• {advisorResult.personalized_analysis?.current_budget_status}</p>
-                <p>• {advisorResult.personalized_analysis?.upcoming_obligations}</p>
-                <p>• {advisorResult.personalized_analysis?.emergency_fund_impact}</p>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
+      <ToastContainer
+        toasts={toasts}
+        onDismiss={(id) =>
+          setToasts((prev) => prev.filter((item) => item.id !== id))
+        }
+      />
+    </SensitiveFieldProvider>
   );
 }
