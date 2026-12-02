@@ -2,6 +2,8 @@ import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { randomUUID } from 'crypto';
+import * as fs from 'fs';
+import PDFDocument = require('pdfkit');
 import { IncidentReport } from './entities/incident-report.entity';
 import { MemoryStoreService, StoredIncident } from '../../common/storage/memory-store.service';
 import { CreateIncidentReportDto } from './dto/create-incident.dto';
@@ -128,8 +130,10 @@ export class IncidentsService {
     if (found) return found;
 
     if (this.incidentRepo) {
+      const isUuid =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idOrCode);
       const dbRow = await this.incidentRepo.findOne({
-        where: [{ id: idOrCode }, { incident_code: idOrCode }],
+        where: isUuid ? [{ id: idOrCode }, { incident_code: idOrCode }] : { incident_code: idOrCode },
       });
       if (dbRow) {
         return {
@@ -154,6 +158,349 @@ export class IncidentsService {
     }
 
     throw new NotFoundException(`Không tìm thấy hồ sơ sự cố ${idOrCode}`);
+  }
+
+  async generateIncidentPdf(report: any): Promise<Buffer> {
+    const incidentCode = String(report?.incident_code || 'INC-REPORT');
+    const createdAtRaw = report?.generated_at || report?.created_at || new Date().toISOString();
+    const parsedDate = new Date(createdAtRaw);
+    const createdAtFormatted = Number.isNaN(parsedDate.getTime())
+      ? String(createdAtRaw)
+      : parsedDate.toLocaleString('vi-VN', {
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+
+    const totalLossNum = Number(report?.total_financial_loss ?? report?.total_loss ?? 0);
+    const totalLossFormatted = `${(Number.isFinite(totalLossNum) ? totalLossNum : 0).toLocaleString('vi-VN')} VNĐ`;
+
+    const victimName = report?.victim_info?.name || 'Người dùng FinGuard';
+    const victimPhone = report?.victim_info?.masked_phone || 'Đã che bảo mật (PII)';
+    const executiveSummary =
+      report?.executive_summary || 'Không có mô tả tóm tắt diễn biến sự việc.';
+
+    const timelineEvents: Array<{ time?: string; event?: string }> = Array.isArray(
+      report?.timeline_events,
+    )
+      ? report.timeline_events
+      : Array.isArray(report?.timeline)
+        ? report.timeline
+        : [];
+
+    const attachedScamIds: string[] = Array.isArray(report?.attached_scam_ids)
+      ? report.attached_scam_ids
+      : [];
+    const attachedTxIds: string[] = Array.isArray(report?.attached_transaction_ids)
+      ? report.attached_transaction_ids
+      : [];
+    const evidenceFiles: string[] = Array.isArray(report?.evidence_files)
+      ? report.evidence_files
+      : [];
+
+    return new Promise<Buffer>((resolve, reject) => {
+      const doc = new PDFDocument({
+        size: 'A4',
+        margin: 48,
+        info: {
+          Title: `FinGuard AI Incident Report - ${incidentCode}`,
+          Author: 'FinGuard AI System',
+          Subject: `Incident Code: ${incidentCode}`,
+        },
+      });
+
+      const chunks: Buffer[] = [];
+      doc.on('data', (chunk: Buffer) => chunks.push(chunk));
+      doc.on('end', () => resolve(Buffer.concat(chunks)));
+      doc.on('error', (err: Error) => reject(err));
+
+      // Nạp font Unicode (DejaVu Sans) để hiển thị chuẩn tiếng Việt có dấu trên cả Windows & Linux/Docker
+      let regularFont = 'Helvetica';
+      let boldFont = 'Helvetica-Bold';
+      let italicFont = 'Helvetica-Oblique';
+      try {
+        const regPath = require.resolve('dejavu-fonts-ttf/ttf/DejaVuSans.ttf');
+        const boldPath = require.resolve('dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf');
+        const italicPath = require.resolve('dejavu-fonts-ttf/ttf/DejaVuSans-Oblique.ttf');
+        if (fs.existsSync(regPath) && fs.existsSync(boldPath) && fs.existsSync(italicPath)) {
+          doc.registerFont('ViRegular', regPath);
+          doc.registerFont('ViBold', boldPath);
+          doc.registerFont('ViItalic', italicPath);
+          regularFont = 'ViRegular';
+          boldFont = 'ViBold';
+          italicFont = 'ViItalic';
+        }
+      } catch {
+        // Giữ fallback Helvetica nếu thiếu package font
+      }
+
+      const pageWidth = doc.page.width - doc.page.margins.left - doc.page.margins.right;
+      const startX = doc.page.margins.left;
+      const bottomLimit = () => doc.page.height - doc.page.margins.bottom - 50;
+
+      const ensureSpace = (neededHeight: number) => {
+        if (doc.y + neededHeight > bottomLimit()) {
+          doc.addPage();
+        }
+      };
+
+      // --- HEADER ---
+      doc
+        .font(boldFont)
+        .fontSize(11)
+        .fillColor('#0f172a')
+        .text('CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM', { align: 'center' });
+      doc
+        .font(boldFont)
+        .fontSize(10)
+        .text('Độc lập - Tự do - Hạnh phúc', { align: 'center' });
+      doc.moveDown(0.3);
+
+      const lineY = doc.y;
+      doc
+        .moveTo(startX + pageWidth * 0.3, lineY)
+        .lineTo(startX + pageWidth * 0.7, lineY)
+        .lineWidth(0.8)
+        .strokeColor('#64748b')
+        .stroke();
+
+      doc.moveDown(0.8);
+      doc
+        .font(boldFont)
+        .fontSize(14)
+        .fillColor('#b91c1c')
+        .text('BÁO CÁO TỐ GIÁC HÀNH VI LỪA ĐẢO TÀI CHÍNH', { align: 'center' });
+      doc.moveDown(0.25);
+      doc
+        .font(italicFont)
+        .fontSize(9)
+        .fillColor('#475569')
+        .text(`Mã hồ sơ: ${incidentCode}  |  Khởi tạo lúc: ${createdAtFormatted}`, {
+          align: 'center',
+        });
+      doc.moveDown(1);
+
+      // --- SECTION 1: THÔNG TIN VỤ VIỆC ---
+      const boxTop = doc.y;
+      const boxPadding = 12;
+      doc.font(regularFont).fontSize(10);
+      const infoLines = [
+        `• Mã hồ sơ sự cố: ${incidentCode}`,
+        `• Ngày tạo báo cáo: ${createdAtFormatted}`,
+        `• Trạng thái hồ sơ: ${report?.status || 'READY_FOR_EXPORT'}`,
+        `• Người trình báo (đã che PII): ${victimName} — SĐT: ${victimPhone}`,
+        `• Tổng thiệt hại ước tính: ${totalLossFormatted}`,
+      ];
+      const infoContentHeight = infoLines.length * 16 + boxPadding * 2 + 18;
+
+      doc
+        .roundedRect(startX, boxTop, pageWidth, infoContentHeight, 4)
+        .fillAndStroke('#f8fafc', '#cbd5e1');
+
+      doc
+        .font(boldFont)
+        .fontSize(11)
+        .fillColor('#0f172a')
+        .text('1. THÔNG TIN CHUNG VỤ VIỆC', startX + boxPadding, boxTop + boxPadding);
+
+      let cursorY = boxTop + boxPadding + 20;
+      infoLines.forEach((line, idx) => {
+        const isLossLine = idx === infoLines.length - 1;
+        doc
+          .font(isLossLine ? boldFont : regularFont)
+          .fontSize(10)
+          .fillColor(isLossLine ? '#b91c1c' : '#1e293b')
+          .text(line, startX + boxPadding, cursorY, { width: pageWidth - boxPadding * 2 });
+        cursorY += 16;
+      });
+
+      doc.y = boxTop + infoContentHeight + 14;
+
+      // --- SECTION 2: TÓM TẮT DIỄN BIẾN ---
+      ensureSpace(60);
+      doc
+        .font(boldFont)
+        .fontSize(11)
+        .fillColor('#0f172a')
+        .text('2. TÓM TẮT DIỄN BIẾN SỰ VIỆC', startX);
+      doc.moveDown(0.35);
+      doc
+        .font(regularFont)
+        .fontSize(10)
+        .fillColor('#1e293b')
+        .text(executiveSummary, startX, doc.y, {
+          width: pageWidth,
+          align: 'justify',
+          lineGap: 3,
+        });
+      doc.moveDown(1);
+
+      // --- SECTION 3: TIMELINE SỰ VIỆC ---
+      ensureSpace(70);
+      doc
+        .font(boldFont)
+        .fontSize(11)
+        .fillColor('#0f172a')
+        .text('3. DÒNG THỜI GIAN DIỄN BIẾN VỤ VIỆC', startX);
+      doc.moveDown(0.4);
+
+      const timeColWidth = 130;
+      const eventColWidth = pageWidth - timeColWidth;
+
+      const drawTimelineHeader = () => {
+        const headerY = doc.y;
+        doc
+          .rect(startX, headerY, pageWidth, 24)
+          .fillAndStroke('#e2e8f0', '#94a3b8');
+        doc
+          .font(boldFont)
+          .fontSize(9.5)
+          .fillColor('#0f172a')
+          .text('Thời gian', startX + 8, headerY + 7, { width: timeColWidth - 16 })
+          .text('Nội dung sự kiện', startX + timeColWidth + 8, headerY + 7, {
+            width: eventColWidth - 16,
+          });
+        doc.y = headerY + 24;
+      };
+
+      if (timelineEvents.length === 0) {
+        doc
+          .font(italicFont)
+          .fontSize(10)
+          .fillColor('#64748b')
+          .text('Chưa có mốc thời gian chi tiết được ghi nhận.', startX);
+      } else {
+        drawTimelineHeader();
+        for (const item of timelineEvents) {
+          const timeText = String(item?.time || '-');
+          const eventText = String(item?.event || '');
+
+          doc.font(regularFont).fontSize(9.5);
+          const timeH = doc.heightOfString(timeText, { width: timeColWidth - 16 });
+          const eventH = doc.heightOfString(eventText, { width: eventColWidth - 16 });
+          const rowHeight = Math.max(timeH, eventH) + 14;
+
+          if (doc.y + rowHeight > bottomLimit()) {
+            doc.addPage();
+            drawTimelineHeader();
+          }
+
+          const rowY = doc.y;
+          doc
+            .rect(startX, rowY, timeColWidth, rowHeight)
+            .strokeColor('#cbd5e1')
+            .lineWidth(0.7)
+            .stroke();
+          doc
+            .rect(startX + timeColWidth, rowY, eventColWidth, rowHeight)
+            .strokeColor('#cbd5e1')
+            .lineWidth(0.7)
+            .stroke();
+
+          doc
+            .font(boldFont)
+            .fontSize(9.5)
+            .fillColor('#334155')
+            .text(timeText, startX + 8, rowY + 7, { width: timeColWidth - 16 });
+          doc
+            .font(regularFont)
+            .fontSize(9.5)
+            .fillColor('#1e293b')
+            .text(eventText, startX + timeColWidth + 8, rowY + 7, {
+              width: eventColWidth - 16,
+            });
+
+          doc.y = rowY + rowHeight;
+        }
+      }
+      doc.moveDown(1);
+
+      // --- SECTION 4: BẰNG CHỨNG ĐÍNH KÈM ---
+      ensureSpace(80);
+      doc
+        .font(boldFont)
+        .fontSize(11)
+        .fillColor('#0f172a')
+        .text('4. DANH SÁCH BẰNG CHỨNG ĐÍNH KÈM', startX);
+      doc.moveDown(0.35);
+
+      doc
+        .font(boldFont)
+        .fontSize(9.5)
+        .fillColor('#334155')
+        .text('• Mã phân tích lừa đảo liên quan (attached_scam_ids):', startX);
+      doc
+        .font(regularFont)
+        .fontSize(9.5)
+        .fillColor('#1e293b')
+        .text(
+          attachedScamIds.length > 0 ? attachedScamIds.join(', ') : 'Không có mã quét đính kèm',
+          startX + 14,
+        );
+      doc.moveDown(0.3);
+
+      if (attachedTxIds.length > 0) {
+        doc
+          .font(boldFont)
+          .fontSize(9.5)
+          .fillColor('#334155')
+          .text('• Mã giao dịch bất thường liên quan (attached_transaction_ids):', startX);
+        doc
+          .font(regularFont)
+          .fontSize(9.5)
+          .fillColor('#1e293b')
+          .text(attachedTxIds.join(', '), startX + 14);
+        doc.moveDown(0.3);
+      }
+
+      doc
+        .font(boldFont)
+        .fontSize(9.5)
+        .fillColor('#334155')
+        .text('• Tệp bằng chứng số đính kèm (evidence_files):', startX);
+      if (evidenceFiles.length === 0) {
+        doc
+          .font(italicFont)
+          .fontSize(9.5)
+          .fillColor('#64748b')
+          .text('Không có tệp bằng chứng đính kèm.', startX + 14);
+      } else {
+        for (const file of evidenceFiles) {
+          ensureSpace(18);
+          doc
+            .font(regularFont)
+            .fontSize(9.5)
+            .fillColor('#1e293b')
+            .text(`- ${file}`, startX + 14);
+        }
+      }
+
+      // --- FOOTER ---
+      doc.moveDown(1.4);
+      ensureSpace(36);
+      const footerLineY = doc.y;
+      doc
+        .moveTo(startX, footerLineY)
+        .lineTo(startX + pageWidth, footerLineY)
+        .lineWidth(0.6)
+        .strokeColor('#cbd5e1')
+        .stroke();
+      doc.moveDown(0.5);
+      doc
+        .font(italicFont)
+        .fontSize(8.5)
+        .fillColor('#475569')
+        .text(
+          'Báo cáo được khởi tạo tự động bởi Hệ thống FinGuard AI - Phục vụ công tác tra soát của Ngân hàng và Cơ quan chức năng',
+          startX,
+          doc.y,
+          { width: pageWidth, align: 'center' },
+        );
+
+      doc.end();
+    });
   }
 
   renderPrintableHtml(report: StoredIncident): string {

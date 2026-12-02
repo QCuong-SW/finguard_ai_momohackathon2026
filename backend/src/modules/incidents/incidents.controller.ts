@@ -23,16 +23,15 @@ export class IncidentsController {
   }
 
   @Get(':id/download-pdf')
-  @ApiOperation({ summary: 'Xuất bản in hồ sơ trình báo sự cố (HTML sẵn sàng in/lưu PDF)' })
+  @ApiOperation({ summary: 'Xuất file PDF hồ sơ trình báo sự cố lừa đảo tài chính' })
   async downloadReport(@Param('id') id: string, @Res() res: Response) {
     const report = await this.incidentsService.findOne(id);
-    const html = this.incidentsService.renderPrintableHtml(report);
-    res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.setHeader(
-      'Content-Disposition',
-      `inline; filename="${report.incident_code}.html"`,
-    );
-    return res.send(html);
+    const pdfBuffer = await this.incidentsService.generateIncidentPdf(report);
+    const fileName = report.incident_code || 'incident-report';
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${fileName}.pdf"`);
+    res.setHeader('Content-Length', pdfBuffer.length);
+    return res.end(pdfBuffer);
   }
 
   @Get(':id')
