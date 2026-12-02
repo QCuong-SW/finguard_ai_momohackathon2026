@@ -4,12 +4,12 @@ import { FinanceController } from './finance.controller';
 import { FinanceService } from './finance.service';
 import { Transaction } from './entities/transaction.entity';
 import { UserPersona } from '../users/entities/user-persona.entity';
-import { AiBridgeService } from '../ai-bridge/ai-bridge.service';
+import { isPostgresEnabled } from '../../common/storage/storage.config';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Transaction, UserPersona])],
+  imports: isPostgresEnabled() ? [TypeOrmModule.forFeature([Transaction, UserPersona])] : [],
   controllers: [FinanceController],
-  providers: [FinanceService, AiBridgeService],
+  providers: [FinanceService],
   exports: [FinanceService],
 })
 export class FinanceModule {}

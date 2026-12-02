@@ -3,12 +3,12 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ScamController } from './scam.controller';
 import { ScamService } from './scam.service';
 import { ScamScan } from './entities/scam-scan.entity';
-import { AiBridgeService } from '../ai-bridge/ai-bridge.service';
+import { isPostgresEnabled } from '../../common/storage/storage.config';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ScamScan])],
+  imports: isPostgresEnabled() ? [TypeOrmModule.forFeature([ScamScan])] : [],
   controllers: [ScamController],
-  providers: [ScamService, AiBridgeService],
+  providers: [ScamService],
   exports: [ScamService],
 })
 export class ScamModule {}

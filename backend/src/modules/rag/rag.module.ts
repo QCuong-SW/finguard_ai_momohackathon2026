@@ -3,12 +3,12 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { RagController } from './rag.controller';
 import { RagService } from './rag.service';
 import { UserDocument } from './entities/user-document.entity';
-import { AiBridgeService } from '../ai-bridge/ai-bridge.service';
+import { isPostgresEnabled } from '../../common/storage/storage.config';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([UserDocument])],
+  imports: isPostgresEnabled() ? [TypeOrmModule.forFeature([UserDocument])] : [],
   controllers: [RagController],
-  providers: [RagService, AiBridgeService],
+  providers: [RagService],
   exports: [RagService],
 })
 export class RagModule {}
