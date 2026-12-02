@@ -54,6 +54,8 @@ class GeminiLLMClient:
     def is_ready(self) -> bool:
         return self.api_key.lower() not in {"", "your_gemini_api_key_here", "change_me", "none", "null"}
 
+    _FALLBACK_MODELS = ("gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-flash-latest")
+
     def generate_structured(
         self,
         system_prompt: str,
@@ -62,35 +64,63 @@ class GeminiLLMClient:
     ) -> Optional[T]:
         """
         Gọi Gemini API và ép đầu ra JSON khớp 100% với Pydantic `response_schema`.
-        Trả về None nếu chưa có API key hoặc gọi API thất bại (để service xử lý fallback).
+        Tự động chuyển sang model dự phòng mới nhất nếu model trong env bị 404 (deprecated).
         """
         if not self._client:
             return None
 
-        try:
-            from google.genai import types  # type: ignore
+        from google.genai import types  # type: ignore
 
-            response = self._client.models.generate_content(
-                model=self.model,
-                contents=user_prompt,
-                config=types.GenerateContentConfig(
-                    system_instruction=system_prompt,
-                    temperature=self.temperature,
-                    response_mime_type="application/json",
-                    response_schema=response_schema,
-                ),
-            )
+        candidates = [self.model] + [m for m in self._FALLBACK_MODELS if m != self.model]
+        is_permanent_upgrade = False
 
-            raw_text = (response.text or "").strip()
-            if not raw_text:
-                logger.warning("Gemini trả về nội dung rỗng.")
+        for candidate_model in candidates:
+            try:
+                response = self._client.models.generate_content(
+                    model=candidate_model,
+                    contents=user_prompt,
+                    config=types.GenerateContentConfig(
+                        system_instruction=system_prompt,
+                        temperature=self.temperature,
+                        response_mime_type="application/json",
+                        response_schema=response_schema,
+                    ),
+                )
+
+                raw_text = (response.text or "").strip()
+                if not raw_text:
+                    logger.warning("Gemini (%s) trả về nội dung rỗng.", candidate_model)
+                    continue
+
+                data = json.loads(raw_text)
+                validated = response_schema.model_validate(data)
+                if is_permanent_upgrade and candidate_model != self.model:
+                    logger.info(
+                        "Tự động chuyển Gemini model từ `%s` sang `%s`.",
+                        self.model,
+                        candidate_model,
+                    )
+                    self.model = candidate_model
+                return validated
+            except Exception as exc:
+                err_str = str(exc)
+                if "404" in err_str or "NOT_FOUND" in err_str:
+                    logger.warning(
+                        "Model `%s` không khả dụng (404), chuyển sang model kế tiếp...",
+                        candidate_model,
+                    )
+                    is_permanent_upgrade = True
+                    continue
+                if "503" in err_str or "UNAVAILABLE" in err_str or "429" in err_str:
+                    logger.warning(
+                        "Model `%s` đang quá tải tạm thời (503/429), thử model dự phòng...",
+                        candidate_model,
+                    )
+                    continue
+                logger.error("Gemini structured generation failed (%s): %s", candidate_model, exc)
                 return None
 
-            data = json.loads(raw_text)
-            return response_schema.model_validate(data)
-        except Exception as exc:
-            logger.error("Gemini structured generation failed: %s", exc)
-            return None
+        return None
 
 
 # Singleton dùng chung cho toàn bộ feature services

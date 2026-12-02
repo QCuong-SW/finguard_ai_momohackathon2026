@@ -20,7 +20,7 @@ _PLACEHOLDER_KEYS = {"", "your_gemini_api_key_here", "CHANGE_ME", "none", "null"
 class Settings:
     # Gemini API
     gemini_api_key: str = os.getenv("GEMINI_API_KEY", "").strip()
-    gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
+    gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
     gemini_temperature: float = float(os.getenv("GEMINI_TEMPERATURE", "0.2"))
 
     # Fixed Domain Knowledge Base & Vector Store (Read-Only ở runtime)
