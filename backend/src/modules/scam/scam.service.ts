@@ -1,43 +1,107 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { randomUUID } from 'crypto';
 import { ScamScan } from './entities/scam-scan.entity';
 import { AiBridgeService } from '../ai-bridge/ai-bridge.service';
+import { MemoryStoreService, StoredScamScan } from '../../common/storage/memory-store.service';
+import { ScanContentDto } from './dto/scan-content.dto';
 
 @Injectable()
 export class ScamService {
   constructor(
+    @Optional()
     @InjectRepository(ScamScan)
-    private scamRepo: Repository<ScamScan>,
-    private aiBridge: AiBridgeService,
+    private readonly scamRepo: Repository<ScamScan> | null,
+    private readonly aiBridge: AiBridgeService,
+    private readonly memoryStore: MemoryStoreService,
   ) {}
 
-  async scan(payload: { type: string; content: string; context?: string; user_id?: string }) {
-    // 1. Gửi sang AI Engine phân tích
-    const aiResult = await this.aiBridge.analyzeScam(payload);
+  async scan(
+    payload: ScanContentDto,
+    meta?: { piiMaskedCount?: number; ipMasked?: string },
+  ) {
+    // 1. Ghi audit log nếu Middleware vừa che PII nhạy cảm
+    if (meta?.piiMaskedCount && meta.piiMaskedCount > 0) {
+      this.memoryStore.addAuditLog(
+        'PII_MASK',
+        `Tự động che ${meta.piiMaskedCount} trường thông tin nhạy cảm trước khi gửi AI phân tích`,
+        meta.ipMasked,
+      );
+    }
 
-    // 2. Lưu vào Database
-    const scanRecord = this.scamRepo.create({
+    // 2. Gửi sang AI Engine phân tích (có RAG NCSC + URL heuristics)
+    const aiResult = await this.aiBridge.analyzeScam({
+      type: payload.type,
+      content: payload.content,
+      context: payload.context,
+    });
+
+    const scannedAtDisplay = new Date().toLocaleTimeString('vi-VN', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    let scanId = `scam_scan_${randomUUID().slice(0, 8)}`;
+
+    // 3. Lưu vào PostgreSQL nếu đang bật STORAGE_MODE=postgres
+    if (this.scamRepo) {
+      const scanRecord = this.scamRepo.create({
+        user_id: payload.user_id || null,
+        input_type: payload.type,
+        original_content_masked: payload.content,
+        risk_score: aiResult.risk_score,
+        risk_level: aiResult.risk_level,
+        summary: aiResult.summary,
+        manipulation_tactics: aiResult.psychological_manipulation || [],
+        xai_explanation: aiResult,
+        actionable_checklist: aiResult.actionable_checklist || [],
+      });
+      const saved = await this.scamRepo.save(scanRecord);
+      scanId = saved.id;
+    }
+
+    // 4. Lưu vào MemoryStore & Audit Log
+    const record: StoredScamScan = {
+      scan_id: scanId,
       user_id: payload.user_id || null,
       input_type: payload.type,
       original_content_masked: payload.content,
       risk_score: aiResult.risk_score,
       risk_level: aiResult.risk_level,
       summary: aiResult.summary,
-      manipulation_tactics: aiResult.psychological_manipulation,
-      xai_explanation: aiResult,
-      actionable_checklist: aiResult.actionable_checklist,
-    });
+      psychological_manipulation: aiResult.psychological_manipulation || [],
+      url_analysis: aiResult.url_analysis ?? null,
+      actionable_checklist: aiResult.actionable_checklist || [],
+      rag_references: aiResult.rag_references || [],
+      scanned_at: scannedAtDisplay,
+    };
+    this.memoryStore.scamScans.unshift(record);
 
-    await this.scamRepo.save(scanRecord);
+    this.memoryStore.addAuditLog(
+      'SCAN',
+      `Hoàn tất phân tích XAI (${payload.type}) — Mức rủi ro: ${aiResult.risk_level} (${aiResult.risk_score}/100)`,
+      meta?.ipMasked,
+    );
 
     return {
-      scan_id: scanRecord.id,
-      ...aiResult,
+      scan_id: scanId,
+      risk_score: record.risk_score,
+      risk_level: record.risk_level,
+      summary: record.summary,
+      psychological_manipulation: record.psychological_manipulation,
+      url_analysis: record.url_analysis,
+      actionable_checklist: record.actionable_checklist,
+      rag_references: record.rag_references,
+      original_content: payload.content,
+      input_type: payload.type,
+      scanned_at: scannedAtDisplay,
     };
   }
 
   async findAll() {
-    return this.scamRepo.find({ order: { scanned_at: 'DESC' }, take: 20 });
+    if (this.scamRepo) {
+      return this.scamRepo.find({ order: { scanned_at: 'DESC' }, take: 20 });
+    }
+    return this.memoryStore.scamScans.slice(0, 20);
   }
 }
