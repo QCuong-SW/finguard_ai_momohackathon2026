@@ -120,9 +120,12 @@ class GeminiLLMClient:
                     )
                     is_permanent_upgrade = True
                     continue
-                if "503" in err_str or "UNAVAILABLE" in err_str or "429" in err_str:
+                if any(
+                    tok in err_str
+                    for tok in ("503", "UNAVAILABLE", "429", "504", "DEADLINE_EXCEEDED", "timed out", "Timeout")
+                ):
                     logger.warning(
-                        "Model `%s` đang quá tải tạm thời (503/429), thử model dự phòng...",
+                        "Model `%s` đang quá tải/timeout tạm thời, thử model dự phòng...",
                         candidate_model,
                     )
                     continue
@@ -180,7 +183,10 @@ class GeminiLLMClient:
                 if "404" in err_str or "NOT_FOUND" in err_str:
                     is_permanent_upgrade = True
                     continue
-                if any(tok in err_str for tok in ("503", "UNAVAILABLE", "429", "timed out", "Timeout")):
+                if any(
+                    tok in err_str
+                    for tok in ("503", "UNAVAILABLE", "429", "504", "DEADLINE_EXCEEDED", "timed out", "Timeout")
+                ):
                     logger.warning(
                         "Gemini multimodal (%s) tạm quá tải/timeout, thử model kế tiếp...",
                         candidate_model,

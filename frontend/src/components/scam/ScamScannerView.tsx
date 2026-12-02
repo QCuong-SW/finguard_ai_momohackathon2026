@@ -95,6 +95,8 @@ export function ScamScannerView({
         }
       };
       reader.readAsDataURL(file);
+    } else {
+      setUploadedPreviewUrl(null);
     }
 
     setErrorMsg(null);
@@ -102,7 +104,7 @@ export function ScamScannerView({
     try {
       const res = await apiService.scanImage(
         file,
-        `Ảnh chụp màn hình: ${file.name}`
+        `Tệp người dùng tải lên: ${file.name}`
       );
       if (res.original_content) {
         setInputText(res.original_content);
@@ -110,7 +112,7 @@ export function ScamScannerView({
       onScanComplete(res);
     } catch {
       setErrorMsg(
-        'Chưa thể đọc ảnh lúc này. Hãy thử ảnh rõ nét hơn (PNG/JPG dưới 10MB) hoặc dán nội dung chữ.'
+        'Chưa thể đọc tệp này lúc này. Hỗ trợ Ảnh, PDF, Word, Excel, PowerPoint, Markdown, Văn bản (tối đa 15MB).'
       );
     } finally {
       setIsScanning(false);
@@ -129,8 +131,16 @@ export function ScamScannerView({
         </p>
       </div>
 
-      {/* Single Unified Smart Input Box */}
-      <section className="rounded-2xl bg-finguard-paper border border-finguard-border p-4 sm:p-5 space-y-3.5">
+      {/* Single Unified Smart Input Box (hỗ trợ kéo thả mọi tệp) */}
+      <section
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          const f = e.dataTransfer.files?.[0];
+          if (f) void handleFileSelected(f);
+        }}
+        className="rounded-2xl bg-finguard-paper border border-finguard-border p-4 sm:p-5 space-y-3.5"
+      >
         <div className="relative">
           <textarea
             id="scam-input-box"
@@ -205,11 +215,12 @@ export function ScamScannerView({
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept=".pdf,.docx,.doc,.xlsx,.xls,.csv,.tsv,.pptx,.ppt,.md,.markdown,.txt,.rtf,image/*"
               className="hidden"
               onChange={(e) => {
                 const file = e.target.files?.[0];
-                if (file) handleFileSelected(file);
+                if (file) void handleFileSelected(file);
+                e.target.value = '';
               }}
             />
             <button
@@ -219,7 +230,7 @@ export function ScamScannerView({
               className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg border border-finguard-border bg-finguard-canvas hover:bg-finguard-plumWash hover:text-finguard-plum text-xs font-medium text-finguard-ink transition-colors"
             >
               <ImageUp className="w-3.5 h-3.5" />
-              <span>Quét từ ảnh</span>
+              <span>Quét ảnh / tệp</span>
             </button>
           </div>
 

@@ -12,10 +12,29 @@ import { ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { RagService } from './rag.service';
 import { AnalyzeDocumentDto, RagChatDto } from './dto/rag.dto';
 
+const MAX_UPLOAD_BYTES = 15 * 1024 * 1024; // 15MB
+
 @ApiTags('RAG Document & Knowledge')
 @Controller('rag')
 export class RagController {
   constructor(private readonly ragService: RagService) {}
+
+  @Get('supported-formats')
+  @ApiOperation({ summary: 'Danh sách định dạng tài liệu & ảnh được hỗ trợ phân tích' })
+  getSupportedFormats() {
+    return {
+      max_size_mb: 15,
+      categories: {
+        word: ['.docx', '.doc'],
+        excel: ['.xlsx', '.xls', '.csv', '.tsv'],
+        powerpoint: ['.pptx', '.ppt'],
+        pdf: ['.pdf'],
+        markdown: ['.md', '.markdown'],
+        text: ['.txt', '.rtf', '.json'],
+        image: ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.tiff', '.heic'],
+      },
+    };
+  }
 
   @Post('analyze-document')
   @ApiOperation({ summary: 'Phân tích nội dung hợp đồng / tài liệu và bóc tách Bẫy chữ nhỏ' })
@@ -25,17 +44,17 @@ export class RagController {
 
   @Post('upload-document')
   @ApiConsumes('multipart/form-data')
-  @ApiOperation({ summary: 'Tải lên tệp hợp đồng thật (PDF, DOCX, TXT, Ảnh chụp) để AI đọc & rà soát bẫy chữ nhỏ' })
-  @UseInterceptors(
-    FileInterceptor('file', {
-      limits: { fileSize: 10 * 1024 * 1024 },
-    }),
-  )
+  @ApiOperation({
+    summary: 'Tải lên tệp thật (Word, Excel, PDF, PowerPoint, Markdown, Văn bản, Ảnh) để AI đọc & phát hiện bẫy chữ nhỏ',
+  })
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES } }))
   async uploadDocument(
     @UploadedFile() file: { originalname: string; mimetype: string; buffer: Buffer } | undefined,
   ) {
     if (!file || !file.buffer?.length) {
-      throw new BadRequestException('Vui lòng chọn tệp hợp đồng hợp lệ (PDF, DOCX, TXT hoặc Ảnh).');
+      throw new BadRequestException(
+        'Vui lòng chọn tệp hợp lệ (Word, Excel, PDF, PowerPoint, Markdown, Text hoặc Ảnh, tối đa 15MB).',
+      );
     }
     return this.ragService.analyzeUploadedFile(file);
   }

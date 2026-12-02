@@ -58,7 +58,7 @@ export class AiBridgeService {
         form.append('context', context);
       }
 
-      const res = await fetch(`${this.aiUrl}/api/v1/ai/scam/analyze-image`, {
+      const res = await fetch(`${this.aiUrl}/api/v1/ai/scam/analyze-file`, {
         method: 'POST',
         body: form,
       });
@@ -142,6 +142,8 @@ export class AiBridgeService {
       return {
         document_name: data.document_name || data.doc_name || filename,
         doc_type: data.doc_type || this.inferDocType(filename, data.extracted_text || data.summary || ''),
+        file_category: data.file_category || 'unknown',
+        unit_summary: data.unit_summary || '',
         risk_rating: data.risk_rating || 'MEDIUM_RISK',
         summary: data.summary,
         hidden_traps: (data.hidden_traps || []).map((t: any, idx: number) => ({
@@ -158,6 +160,8 @@ export class AiBridgeService {
       this.logger.warn(`AI Engine RAG File offline, falling back: ${error.message}`);
       return {
         ...this.getMockRagResult(filename, ''),
+        file_category: 'unknown',
+        unit_summary: '',
         extracted_text: '',
       };
     }

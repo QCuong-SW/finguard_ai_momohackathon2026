@@ -86,15 +86,21 @@ class ContractRagService:
             )
             if llm_result is not None:
                 llm_result.doc_name = filename
+                llm_result.file_category = extracted.file_category
+                llm_result.unit_summary = f"{extracted.unit_count} {extracted.unit_label}"
                 if not llm_result.rag_references:
                     llm_result.rag_references = rag_refs
                 return llm_result
 
+        header_meta = f"[Định dạng: {extracted.file_category} · {extracted.unit_count} {extracted.unit_label}]\n"
+        enriched_text = f"{header_meta}{extracted.text}" if extracted.text else ""
         result = self.analyze_document(
-            RagAnalyzeRequest(doc_name=filename, text=extracted.text)
+            RagAnalyzeRequest(doc_name=filename, text=enriched_text)
         )
+        result.file_category = extracted.file_category
+        result.unit_summary = f"{extracted.unit_count} {extracted.unit_label}"
         if extracted.text and not result.extracted_text:
-            result.extracted_text = extracted.text[:6000]
+            result.extracted_text = extracted.text[:8000]
         return result
 
     def chat_with_document(self, req: RagChatRequest) -> RagChatResponse:

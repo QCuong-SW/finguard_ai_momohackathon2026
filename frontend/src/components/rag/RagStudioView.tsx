@@ -58,7 +58,7 @@ export function RagStudioView({
       onDocAnalyzed(result);
     } catch {
       setUploadError(
-        'Chưa thể đọc tệp này. Vui lòng chọn tệp PDF, DOCX, TXT hoặc ảnh hợp đồng dưới 10MB.'
+        'Chưa thể đọc tệp này. Hỗ trợ Word (.docx), Excel (.xlsx/.csv), PDF, PowerPoint (.pptx), Markdown (.md), Văn bản (.txt) và Ảnh (tối đa 15MB).'
       );
     } finally {
       setAnalyzing(false);
@@ -72,22 +72,30 @@ export function RagStudioView({
   };
 
   return (
-    <div className="space-y-5">
-      {/* Compact Header + 1-Click Upload */}
+    <div
+      className="space-y-5"
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        const f = e.dataTransfer.files?.[0];
+        if (f) void handleUploadRealFile(f);
+      }}
+    >
+      {/* Compact Header + 1-Click Upload (all formats) */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-finguard-ink tracking-tight">
-            Kiểm tra hợp đồng & bẫy chữ nhỏ
+            Kiểm tra hợp đồng & tài liệu tài chính
           </h1>
           <p className="text-xs sm:text-sm text-finguard-muted mt-0.5">
-            Chọn tài liệu mẫu hoặc tải hợp đồng của bạn lên để rà soát điều khoản bất lợi và hỏi đáp ngay.
+            Chọn mẫu nhanh hoặc kéo thả tệp Word, Excel, PDF, PowerPoint, Markdown, Văn bản, Ảnh để rà soát bẫy chữ nhỏ.
           </p>
         </div>
 
         <input
           ref={fileRef}
           type="file"
-          accept=".pdf,.docx,.txt,image/*"
+          accept=".pdf,.docx,.doc,.xlsx,.xls,.csv,.tsv,.pptx,.ppt,.md,.markdown,.txt,.rtf,image/*"
           className="hidden"
           onChange={(e) => {
             const f = e.target.files?.[0];
@@ -102,7 +110,7 @@ export function RagStudioView({
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-finguard-plum hover:bg-finguard-plumHover text-white text-xs font-semibold transition-colors disabled:opacity-60 self-start sm:self-auto shrink-0"
         >
           <UploadCloud className="w-4 h-4" />
-          <span>{analyzing ? 'AI đang đọc tài liệu...' : 'Tải hợp đồng lên (PDF/Ảnh/DOCX)'}</span>
+          <span>{analyzing ? 'AI đang đọc tài liệu...' : 'Tải tệp lên (Word/Excel/PDF/PPT/Ảnh)'}</span>
         </button>
       </div>
 

@@ -6,10 +6,11 @@ Service nghiệp vụ cho Feature Scam Intelligence:
 """
 import logging
 import re
+import unicodedata
 from typing import Optional
 from urllib.parse import urlparse
 
-from core.file_extractor import normalize_mime_type
+from core.file_extractor import extract_document_in_memory, normalize_mime_type
 from core.llm_client import llm_client
 from features.scam.prompt import (
     SCAM_IMAGE_SYSTEM_PROMPT,
@@ -136,6 +137,51 @@ class ScamService:
             rag_references=rag_refs,
         )
 
+    def analyze_file(
+        self,
+        filename: str,
+        file_bytes: bytes,
+        provided_mime: Optional[str] = None,
+        context: Optional[str] = None,
+    ) -> ScamAnalyzeResponse:
+        """
+        Quét lừa đảo toàn diện cho MỌI loại tệp: Ảnh, PDF (kể cả scan), Word (.docx),
+        Excel (.xlsx/.csv), PowerPoint (.pptx), Markdown (.md), Văn bản (.txt/.rtf).
+        """
+        extracted = extract_document_in_memory(filename, file_bytes, provided_mime)
+
+        if extracted.needs_multimodal:
+            return self.analyze_image(
+                filename=filename,
+                file_bytes=file_bytes,
+                provided_mime=extracted.mime_type,
+                context=context or f"Tệp {extracted.file_category}: {filename}",
+            )
+
+        if not extracted.text.strip():
+            return ScamAnalyzeResponse(
+                risk_score=35,
+                risk_level="SUSPICIOUS",
+                summary=f"Không tìm thấy văn bản đọc được trong tệp \"{filename}\". Hãy kiểm tra lại định dạng tệp hoặc gửi ảnh chụp nội dung.",
+                psychological_manipulation=[],
+                url_analysis=None,
+                actionable_checklist=[
+                    "Không mở đường link hay bật Macro trong tệp lạ từ người không rõ danh tính."
+                ],
+                extracted_text="",
+                rag_references=[],
+            )
+
+        res = self.analyze(
+            ScamAnalyzeRequest(
+                type="TEXT",
+                content=extracted.text[:10000],
+                context=context or f"Tệp {extracted.file_category} ({extracted.unit_count} {extracted.unit_label}): {filename}",
+            )
+        )
+        res.extracted_text = extracted.text[:6000]
+        return res
+
     def _inspect_url(self, content: str) -> Optional[UrlAnalysis]:
         match = _URL_RE.search(content)
         if not match:
@@ -178,17 +224,23 @@ class ScamService:
             warning=" ".join(warnings) if warnings else "Đường link chưa xác minh nguồn gốc, cần kiểm tra kỹ trước khi truy cập.",
         )
 
+    @staticmethod
+    def _fold_vietnamese(text: str) -> str:
+        folded = unicodedata.normalize("NFD", (text or "").lower())
+        folded = "".join(ch for ch in folded if unicodedata.category(ch) != "Mn")
+        return folded.replace("đ", "d")
+
     def _fallback_analyze(
         self,
         content: str,
         url_result: Optional[UrlAnalysis],
         rag_refs: list[str],
     ) -> ScamAnalyzeResponse:
-        lower = content.lower()
+        lower = self._fold_vietnamese(content)
         tactics: list[ManipulationTactic] = []
         score = 15
 
-        if any(k in lower for k in ("công an", "csgt", "viện kiểm sát", "tòa án", "phạt nguội", "cán bộ")):
+        if any(k in lower for k in ("cong an", "csgt", "vien kiem sat", "toa an", "phat nguoi", "can bo")):
             score += 45
             tactics.append(
                 ManipulationTactic(
@@ -197,22 +249,38 @@ class ScamService:
                     explanation="Tự xưng cán bộ công an hoặc cơ quan nhà nước để tạo áp lực tâm lý buộc bạn làm theo.",
                 )
             )
-        if any(k in lower for k in ("24h", "khóa tài khoản", "khởi tố", "ngay lập tức", "trong 2 giờ", "bắt giam")):
+        if any(k in lower for k in ("24h", "khoa tai khoan", "khoi to", "ngay lap tuc", "trong 2 gio", "bat giam", "chuyen khoan ngay")):
             score += 30
             tactics.append(
                 ManipulationTactic(
                     tactic="Đe dọa & thúc ép khẩn cấp",
                     evidence=content[:80],
-                    explanation="Dọa khóa tài khoản hoặc khởi tố trong thời gian rất ngắn để bạn hoảng loạn, không kịp kiểm chứng.",
+                    explanation="Dọa khóa tài khoản, khởi tố hoặc ép chuyển tiền gấp để bạn không kịp kiểm chứng.",
                 )
             )
-        if any(k in lower for k in ("otp", "nâng hạn mức", "hoa hồng", "nhiệm vụ", "giải cứu đơn", "lãi suất 30%")):
-            score += 35
+        if any(
+            k in lower
+            for k in (
+                "otp",
+                "nang han muc",
+                "hoa hong",
+                "nhiem vu",
+                "giai cuu don",
+                "cam ket loi nhuan",
+                "khong rui ro",
+                "phi thue",
+                "truoc khi rut tien",
+                "phi mo khoa",
+                "tai khoan ca nhan",
+                "%/thang",
+            )
+        ):
+            score += 45
             tactics.append(
                 ManipulationTactic(
-                    tactic="Mồi nhử lợi nhuận hoặc đánh cắp mã OTP",
+                    tactic="Mồi nhử lợi nhuận cao, thu phí trước hoặc đánh cắp OTP",
                     evidence=content[:80],
-                    explanation="Dẫn dụ lợi ích bất thường hoặc yêu cầu cung cấp mã OTP, mật khẩu để chiếm đoạt tài khoản.",
+                    explanation="Cam kết lợi nhuận bất thường, yêu cầu nộp phí/thuế trước khi rút tiền hoặc cung cấp mã OTP.",
                 )
             )
         if url_result and url_result.is_phishing:

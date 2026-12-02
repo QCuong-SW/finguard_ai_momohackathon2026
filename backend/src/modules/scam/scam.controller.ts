@@ -15,6 +15,8 @@ import { ScamService } from './scam.service';
 import { ScanContentDto } from './dto/scan-content.dto';
 import { maskIpAddress } from '../../common/utils/pii-sanitizer.util';
 
+const MAX_UPLOAD_BYTES = 15 * 1024 * 1024; // 15MB
+
 @ApiTags('Scam Intelligence')
 @Controller('scam')
 export class ScamController {
@@ -32,21 +34,34 @@ export class ScamController {
 
   @Post('scan-image')
   @ApiConsumes('multipart/form-data')
-  @ApiOperation({ summary: 'Quét nhận diện lừa đảo trực tiếp từ ảnh chụp màn hình (Gemini Vision)' })
-  @UseInterceptors(
-    FileInterceptor('file', {
-      limits: { fileSize: 10 * 1024 * 1024 },
-    }),
-  )
+  @ApiOperation({
+    summary: 'Quét lừa đảo trực tiếp từ ảnh chụp hoặc tệp đính kèm (Word, Excel, PDF, PPT, Markdown, Text, Ảnh)',
+  })
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES } }))
   async scanImage(
     @UploadedFile() file: { originalname: string; mimetype: string; buffer: Buffer } | undefined,
     @Req() req: Request,
   ) {
     if (!file || !file.buffer?.length) {
-      throw new BadRequestException('Vui lòng chọn tệp ảnh hợp lệ (PNG, JPG, WebP).');
+      throw new BadRequestException('Vui lòng chọn tệp ảnh hoặc tài liệu hợp lệ (tối đa 15MB).');
     }
-    if (!file.mimetype.startsWith('image/')) {
-      throw new BadRequestException('Chỉ hỗ trợ định dạng tệp ảnh chụp màn hình.');
+    return this.scamService.scanImage(
+      file,
+      typeof req.body?.context === 'string' ? req.body.context : undefined,
+      maskIpAddress(req.ip),
+    );
+  }
+
+  @Post('scan-file')
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Quét lừa đảo từ mọi định dạng tệp tài liệu & ảnh (tối đa 15MB)' })
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES } }))
+  async scanFile(
+    @UploadedFile() file: { originalname: string; mimetype: string; buffer: Buffer } | undefined,
+    @Req() req: Request,
+  ) {
+    if (!file || !file.buffer?.length) {
+      throw new BadRequestException('Vui lòng chọn tệp tài liệu hoặc ảnh hợp lệ (tối đa 15MB).');
     }
     return this.scamService.scanImage(
       file,

@@ -27,7 +27,15 @@ class RagAnalyzeResponse(BaseModel):
     suggested_questions: List[str] = Field(default_factory=list)
     extracted_text: Optional[str] = Field(
         None,
-        description="Văn bản trích xuất từ PDF/DOCX/Ảnh phục vụ hỏi đáp Q&A tiếp theo (stateless)",
+        description="Văn bản trích xuất từ PDF/DOCX/XLSX/PPTX/MD/Ảnh phục vụ hỏi đáp Q&A tiếp theo",
+    )
+    file_category: Optional[str] = Field(
+        None,
+        description="Nhóm định dạng tệp (WORD, EXCEL, PDF, POWERPOINT, MARKDOWN, TEXT, IMAGE)",
+    )
+    unit_summary: Optional[str] = Field(
+        None,
+        description="Tóm tắt quy mô tệp (VD: 5 trang, 3 slide, 2 sheet)",
     )
     rag_references: List[str] = Field(
         default_factory=list,
