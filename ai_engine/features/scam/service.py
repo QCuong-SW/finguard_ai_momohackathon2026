@@ -139,27 +139,27 @@ class ScamService:
             score += 45
             tactics.append(
                 ManipulationTactic(
-                    tactic="Authority Impersonation (Mạo danh quyền lực)",
+                    tactic="Giả danh cơ quan có thẩm quyền",
                     evidence=content[:80],
-                    explanation="Tự xưng cơ quan thực thi pháp luật nhằm gây áp lực buộc nạn nhân phục tùng.",
+                    explanation="Tự xưng cán bộ công an hoặc cơ quan nhà nước để tạo áp lực tâm lý buộc bạn làm theo.",
                 )
             )
         if any(k in lower for k in ("24h", "khóa tài khoản", "khởi tố", "ngay lập tức", "trong 2 giờ", "bắt giam")):
             score += 30
             tactics.append(
                 ManipulationTactic(
-                    tactic="Fear Inducement & False Urgency (Tạo sợ hãi & Gấp gáp ảo)",
+                    tactic="Đe dọa & thúc ép khẩn cấp",
                     evidence=content[:80],
-                    explanation="Đe dọa pháp lý hoặc thúc ép mốc thời gian ngắn khiến nạn nhân không kịp kiểm chứng.",
+                    explanation="Dọa khóa tài khoản hoặc khởi tố trong thời gian rất ngắn để bạn hoảng loạn, không kịp kiểm chứng.",
                 )
             )
         if any(k in lower for k in ("otp", "nâng hạn mức", "hoa hồng", "nhiệm vụ", "giải cứu đơn", "lãi suất 30%")):
             score += 35
             tactics.append(
                 ManipulationTactic(
-                    tactic="Greed Lure / Credential Phishing (Mồi nhử lợi nhuận hoặc đánh cắp OTP)",
+                    tactic="Mồi nhử lợi nhuận hoặc đánh cắp mã OTP",
                     evidence=content[:80],
-                    explanation="Dẫn dụ lợi ích bất thường hoặc yêu cầu cung cấp mã OTP/thông tin đăng nhập.",
+                    explanation="Dẫn dụ lợi ích bất thường hoặc yêu cầu cung cấp mã OTP, mật khẩu để chiếm đoạt tài khoản.",
                 )
             )
         if url_result and url_result.is_phishing:
@@ -168,7 +168,7 @@ class ScamService:
         score = min(score, 98)
         if score >= 71:
             level = "CRITICAL"
-            summary = "Phát hiện kịch bản lừa đảo mức độ nghiêm trọng dựa trên đối chiếu bộ quy tắc NCSC & URL Heuristics."
+            summary = "Phát hiện dấu hiệu giả mạo cơ quan chức năng hoặc tổ chức tài chính kèm áp lực khẩn cấp nhằm chiếm đoạt tài sản."
             checklist = [
                 "TUYỆT ĐỐI KHÔNG bấm vào đường link lạ, không chuyển tiền và không cung cấp mã OTP.",
                 "Cơ quan Công an và Ngân hàng không làm việc hay thu phạt qua tin nhắn Zalo/SMS.",

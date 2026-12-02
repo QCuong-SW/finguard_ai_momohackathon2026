@@ -102,8 +102,8 @@ export function OverviewView({
                 </h1>
                 <p className="text-sm text-finguard-muted mt-1.5 leading-relaxed">
                   {pendingAnomalies.length > 0
-                    ? `Phát hiện ${pendingAnomalies.length} giao dịch lệch chuẩn cần bạn xác nhận trong hôm nay. Tốc độ tiêu ngân sách đang ở mức 72%.`
-                    : 'Không có cảnh báo giao dịch bất thường nào đang chờ xử lý. Bộ lọc PII Guard hoạt động ổn định.'}
+                    ? `Có ${pendingAnomalies.length} giao dịch bất thường cần bạn xác nhận trong hôm nay. Bạn đã dùng ${financeData.burn_rate.budget_spent_percent}% ngân sách tháng.`
+                    : 'Không có giao dịch bất thường nào cần xử lý. Thông tin cá nhân của bạn đang được bảo vệ an toàn.'}
                 </p>
               </div>
 
@@ -131,7 +131,7 @@ export function OverviewView({
           {/* Right Quick Actions Matrix */}
           <div className="lg:col-span-5 p-5 sm:p-6 flex flex-col justify-between gap-4">
             <div className="text-xs font-semibold text-finguard-muted">
-              Tác vụ nhanh FinGuard
+              Tiện ích nhanh
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-2.5">
               <button
@@ -144,10 +144,10 @@ export function OverviewView({
                 </div>
                 <div className="min-w-0">
                   <div className="text-sm font-semibold text-finguard-ink">
-                    Quét lừa đảo & URL
+                    Kiểm tra tin nhắn & link lạ
                   </div>
                   <div className="text-xs text-finguard-muted truncate">
-                    Giải mã thao túng tâm lý từ tin nhắn, ảnh chụp
+                    Nhận diện sớm chiêu trò lừa đảo từ tin nhắn, ảnh chụp
                   </div>
                 </div>
               </button>
@@ -162,10 +162,10 @@ export function OverviewView({
                 </div>
                 <div className="min-w-0">
                   <div className="text-sm font-semibold text-finguard-ink">
-                    Bóc tách hợp đồng (RAG)
+                    Kiểm tra hợp đồng vay / thẻ
                   </div>
                   <div className="text-xs text-finguard-muted truncate">
-                    Chỉ điểm lãi thả nổi, phí phạt ẩn và hỏi đáp
+                    Phát hiện lãi thả nổi, phí phạt ẩn và hỏi đáp trực tiếp
                   </div>
                 </div>
               </button>

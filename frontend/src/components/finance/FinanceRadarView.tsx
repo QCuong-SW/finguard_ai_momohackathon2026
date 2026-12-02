@@ -80,10 +80,10 @@ export function FinanceRadarView({
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-finguard-ink tracking-tight">
-            Radar biến động dòng tiền & hồ sơ tài chính
+            Theo dõi chi tiêu & giao dịch bất thường
           </h1>
           <p className="text-sm text-finguard-muted mt-1 max-w-2xl">
-            Theo dõi giao dịch lệch chuẩn theo thời gian thực, tốc độ tiêu ngân sách và ngưỡng an toàn của riêng bạn.
+            Kiểm soát tốc độ chi tiêu hàng tháng, phát hiện sớm giao dịch đáng ngờ và bảo vệ quỹ dự phòng của bạn.
           </p>
         </div>
 
@@ -208,7 +208,7 @@ export function FinanceRadarView({
 
         <div className="rounded-2xl bg-finguard-paper border border-finguard-border p-5 min-w-0">
           <div className="flex items-center justify-between text-xs text-finguard-muted">
-            <span>Hồ sơ User Persona</span>
+            <span>Phong cách tài chính</span>
             <UserCheck className="w-4 h-4 text-finguard-safe shrink-0" />
           </div>
           <div className="text-xl font-bold text-finguard-ink mt-2">
@@ -264,7 +264,7 @@ export function FinanceRadarView({
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-lg font-bold text-finguard-ink">
-              Cảnh báo giao dịch lệch chuẩn (Anomaly Detection)
+              Giao dịch bất thường cần kiểm tra
             </h2>
             <p className="text-xs text-finguard-muted mt-0.5">
               {activeAnomalyCount > 0

@@ -20,7 +20,7 @@ export function DocChatBox({
     {
       id: 'welcome',
       role: 'assistant',
-      content: `Tôi đã lập chỉ mục xong tài liệu "${document.document_name}". Bạn có thể đặt câu hỏi bất kỳ về lãi suất thực tế, phí phạt hoặc quyền từ chối điều khoản — mọi câu trả lời đều kèm trích dẫn điều khoản gốc.`,
+      content: `Mình đã đọc xong tài liệu "${document.document_name}". Bạn có thể hỏi bất kỳ điều gì về lãi suất thực tế, phí phạt hay quyền lợi — mỗi câu trả lời đều kèm căn cứ rõ ràng.`,
       timestamp: 'Vừa xong',
     },
   ]);
@@ -91,7 +91,7 @@ export function DocChatBox({
         <div className="flex items-center gap-2">
           <MessageSquare className="w-4 h-4 text-finguard-plum" />
           <h3 className="text-sm font-semibold text-finguard-ink">
-            Hỏi đáp trực tiếp với tài liệu (RAG Q&A)
+            Hỏi đáp về hợp đồng
           </h3>
         </div>
         <span className="text-[11px] text-finguard-safe font-medium">

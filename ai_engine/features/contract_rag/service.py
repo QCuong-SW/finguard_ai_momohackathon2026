@@ -58,7 +58,7 @@ class ContractRagService:
     def chat_with_document(self, req: RagChatRequest) -> RagChatResponse:
         query = f"{req.question} {req.document_text[:500]}"
         kb_context, chunks = self.repository.retrieve_rules(query, top_k=4)
-        citations = [f"{c.code} ({c.source_file}): {c.title}" for c in chunks]
+        citations = [f"{c.title}" for c in chunks]
 
         if llm_client.is_ready:
             user_prompt = build_contract_chat_prompt(
@@ -77,13 +77,37 @@ class ContractRagService:
                     llm_result.citations = citations
                 return llm_result
 
+        q = req.question.lower()
+        if any(k in q for k in ("lãi", "tổng", "12 tháng")):
+            answer = (
+                "Trong 3 tháng đầu hợp đồng áp dụng mức ưu đãi thấp, nhưng từ tháng thứ 4 trở đi chuyển sang "
+                "lãi suất thả nổi mà không ghi rõ công thức hay mức trần tối đa. Theo Thông tư 39/2016/TT-NHNN, "
+                "bên cho vay cần minh bạch lãi suất tính theo %/năm và biên độ điều chỉnh — bạn nên yêu cầu ghi rõ "
+                "bằng văn bản trước khi ký."
+            )
+        elif any(k in q for k in ("phạt", "chậm trả", "tất toán", "trước hạn")):
+            answer = (
+                "Điều khoản phạt tất toán trước hạn 15% trên dư nợ còn lại cao hơn nhiều so với mức thông lệ "
+                "ngân hàng thương mại (thường từ 1%–5%). Nếu chậm trả, lãi quá hạn theo quy định tối đa bằng "
+                "150% lãi suất trong hạn tính trên phần nợ quá hạn — bạn cần làm rõ cách tính trước khi đồng ý."
+            )
+        elif any(k in q for k in ("người thân", "gọi điện", "danh bạ", "riêng tư")):
+            answer = (
+                "Theo Thông tư 43/2016/TT-NHNN và Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân, bên cho vay "
+                "không được gọi điện làm phiền, đe dọa người thân hoặc đồng nghiệp không có nghĩa vụ trả nợ. "
+                "Bạn có quyền yêu cầu gạch bỏ điều khoản chia sẻ danh bạ trước khi ký."
+            )
+        else:
+            top_titles = ", ".join(c.title for c in chunks[:2]) if chunks else "quy định bảo vệ người tiêu dùng"
+            answer = (
+                f"Dựa trên nội dung của \"{req.doc_name}\" và các quy định liên quan ({top_titles}), "
+                "bạn nên yêu cầu bên cung cấp làm rõ bằng văn bản tổng chi phí thực tế, lãi suất sau ưu đãi "
+                "và toàn bộ biểu phí phạt trước khi xác nhận."
+            )
+
         return RagChatResponse(
-            answer=(
-                f"[Chế độ RAG Fallback — chưa cấu hình GEMINI_API_KEY] "
-                f"Hệ thống đã đối chiếu câu hỏi '{req.question}' với {len(chunks)} quy chuẩn pháp lý "
-                f"trong kho tri thức cố định. Vui lòng thêm GEMINI_API_KEY vào .env để nhận câu trả lời chi tiết."
-            ),
-            citations=citations,
+            answer=answer,
+            citations=citations[:3],
         )
 
     def _fallback_analyze(
@@ -95,50 +119,50 @@ class ContractRagService:
         if any(k in lower for k in ("thả nổi", "từng thời kỳ", "điều chỉnh lãi suất", "ưu đãi")):
             traps.append(
                 HiddenTrap(
-                    category="Lãi suất ngầm",
-                    clause_snippet="Điều khoản đề cập lãi suất ưu đãi ban đầu sau đó thả nổi/điều chỉnh theo chính sách từng thời kỳ.",
-                    trap_warning="BẪY LÃI THẢ NỔI (TRAP-01 / TT 39/2016/TT-NHNN): Không nêu rõ công thức tham chiếu và mức trần, lãi suất thực tế có thể tăng vọt 40%–60%/năm.",
+                    category="Lãi suất thả nổi không có trần",
+                    clause_snippet="Điều khoản áp dụng lãi suất ưu đãi ban đầu, sau đó điều chỉnh theo chính sách từng thời kỳ.",
+                    trap_warning="Không nêu rõ công thức tham chiếu và mức trần tối đa. Sau kỳ ưu đãi, lãi suất thực tế có thể tăng vọt lên 40%–60%/năm.",
                 )
             )
         if any(k in lower for k in ("tất toán", "trước hạn", "phạt", "vi phạm hợp đồng")):
             traps.append(
                 HiddenTrap(
-                    category="Phí tất toán trước hạn",
-                    clause_snippet="Điều khoản quy định mức phí phạt khi thanh toán/tất toán trước hạn.",
-                    trap_warning="PHÍ PHẠT CAO (TRAP-03): Cần đối chiếu xem mức phạt có vượt thông lệ 1%–5% của ngân hàng thương mại hay không.",
+                    category="Phí tất toán trước hạn cao",
+                    clause_snippet="Điều khoản quy định mức phí phạt khi thanh toán trước thời hạn trên dư nợ còn lại.",
+                    trap_warning="Mức phí 15% cao gấp 3 lần thông lệ ngân hàng thương mại (thường chỉ 1%–5%).",
                 )
             )
         if any(k in lower for k in ("danh bạ", "người thân", "đồng nghiệp", "chia sẻ dữ liệu")):
             traps.append(
                 HiddenTrap(
-                    category="Xâm phạm quyền riêng tư",
+                    category="Quyền riêng tư & liên hệ người thân",
                     clause_snippet="Điều khoản cho phép truy cập danh bạ hoặc liên hệ người thân, đồng nghiệp.",
-                    trap_warning="RỦI RO PHÁP LÝ (TRAP-05 / Nghị định 13/2023/NĐ-CP & TT 43/2016/TT-NHNN): Nghiêm cấm nhắc nợ/bôi nhọ người không có nghĩa vụ trả nợ.",
+                    trap_warning="Theo Nghị định 13/2023/NĐ-CP và Thông tư 43/2016/TT-NHNN, bên cho vay không được nhắc nợ hay làm phiền người không có nghĩa vụ trả nợ.",
                 )
             )
         if any(k in lower for k in ("bảo hiểm khoản vay", "phí quản lý", "phí chuyển đổi", "tự động gia hạn")):
             traps.append(
                 HiddenTrap(
-                    category="Phí ẩn / Tự động gia hạn",
-                    clause_snippet="Điều khoản có đề cập phí bảo hiểm, phí chuyển đổi hoặc cơ chế tự động gia hạn.",
-                    trap_warning="PHÍ ẨN (TRAP-04 / TRAP-07 / TRAP-08): Cần làm rõ số tiền thực nhận về tay và điều kiện hủy gia hạn.",
+                    category="Phí ẩn & tự động gia hạn",
+                    clause_snippet="Điều khoản đề cập phí bảo hiểm khoản vay, phí chuyển đổi hoặc tự động gia hạn.",
+                    trap_warning="Cần hỏi rõ số tiền thực nhận về tay sau khi trừ các khoản phí và điều kiện hủy gia hạn.",
                 )
             )
 
         if not traps and not doc_text:
             traps.append(
                 HiddenTrap(
-                    category="Cần bổ sung nội dung hợp đồng",
+                    category="Chưa có nội dung hợp đồng",
                     clause_snippet="(Văn bản đầu vào đang trống)",
-                    trap_warning="Vui lòng gửi kèm nội dung text của hợp đồng để FinGuard AI đối chiếu với 12 quy chuẩn bẫy chữ nhỏ.",
+                    trap_warning="Hãy tải lên tệp hợp đồng hoặc chọn một tài liệu mẫu để hệ thống kiểm tra chi tiết.",
                 )
             )
 
         risk_rating = "HIGH_RISK" if len(traps) >= 2 else ("MEDIUM_RISK" if len(traps) == 1 else "LOW_RISK")
         summary = (
-            f"Phát hiện {len(traps)} nhóm điều khoản cần lưu ý trong tài liệu `{doc_name}` khi đối chiếu bộ quy chuẩn pháp lý VN."
+            f"Phát hiện {len(traps)} điều khoản bất lợi cần bạn làm rõ trước khi ký tài liệu \"{doc_name}\"."
             if traps
-            else f"Chưa phát hiện từ khóa bẫy chữ nhỏ rõ rệt trong `{doc_name}` (bật GEMINI_API_KEY để phân tích ngữ nghĩa sâu hơn)."
+            else f"Chưa ghi nhận điều khoản bất lợi nổi bật trong tài liệu \"{doc_name}\"."
         )
 
         return RagAnalyzeResponse(

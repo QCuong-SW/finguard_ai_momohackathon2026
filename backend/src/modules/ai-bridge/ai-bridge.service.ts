@@ -88,7 +88,7 @@ export class AiBridgeService {
         if (typeof c === 'string') {
           return {
             source: docName,
-            page: 'Quy chuẩn RAG cố định',
+            page: 'Quy định tham chiếu',
             excerpt: c,
           };
         }

@@ -30,10 +30,10 @@ export function BurnRateBar({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-base font-semibold text-finguard-ink">
-            Tốc độ tiêu ngân sách (Burn-rate)
+            Tốc độ chi tiêu tháng này
           </h3>
           <p className="text-xs text-finguard-muted mt-0.5">
-            Đối chiếu tiến độ chi tiêu với số ngày đã trôi qua trong tháng
+            So sánh mức đã chi với tiến độ ngày trong tháng
           </p>
         </div>
         <span
@@ -51,7 +51,7 @@ export function BurnRateBar({
       </div>
 
       {/* Main Numbers */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-left">
         <div className="min-w-0">
           <div className="text-xs text-finguard-muted">Đã chi tháng này</div>
           <div className="mt-0.5">
@@ -59,7 +59,8 @@ export function BurnRateBar({
               fieldId="burn_spent"
               value={formatVnd(spentThisMonth)}
               label="số tiền đã chi tháng này"
-              textClassName="text-base sm:text-lg font-bold text-finguard-ink"
+              textClassName="text-sm xl:text-base font-bold text-finguard-ink whitespace-nowrap"
+              compact
             />
           </div>
         </div>
@@ -70,7 +71,8 @@ export function BurnRateBar({
               fieldId="burn_budget"
               value={formatVnd(monthlyBudget)}
               label="hạn mức ngân sách tháng"
-              textClassName="text-base sm:text-lg font-semibold text-finguard-muted"
+              textClassName="text-sm xl:text-base font-semibold text-finguard-muted whitespace-nowrap"
+              compact
             />
           </div>
         </div>
@@ -81,7 +83,8 @@ export function BurnRateBar({
               fieldId="burn_remaining"
               value={formatVnd(remaining)}
               label="ngân sách còn lại an toàn"
-              textClassName="text-base sm:text-lg font-bold text-finguard-safe"
+              textClassName="text-sm xl:text-base font-bold text-finguard-safe whitespace-nowrap"
+              compact
             />
           </div>
         </div>

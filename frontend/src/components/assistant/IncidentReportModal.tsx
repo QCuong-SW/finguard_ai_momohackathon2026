@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import {
   Printer,
-  Download,
+  Copy,
   FileCheck2,
   Paperclip,
   AlertTriangle,
@@ -66,18 +66,24 @@ export function IncidentReportModal({
     onExportSuccess('PDF / Bản in chuẩn');
   };
 
-  const handleDownloadJson = () => {
+  const handleCopySummary = async () => {
     if (!report) return;
-    const blob = new Blob([JSON.stringify(report, null, 2)], {
-      type: 'application/json;charset=utf-8',
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${report.incident_code}.json`;
-    link.click();
-    URL.revokeObjectURL(url);
-    onExportSuccess('Tệp JSON hồ sơ');
+    const timelineText = report.timeline
+      .map((s) => `- ${s.time}: ${s.event}`)
+      .join('\n');
+    const summaryText = [
+      `HỒ SƠ TRÌNH BÁO SỰ CỐ (${report.incident_code})`,
+      `Người trình báo: ${report.victim_info.name} (${report.victim_info.masked_phone})`,
+      `Thiệt hại ghi nhận: ${formatVnd(report.total_financial_loss)}`,
+      `Tóm tắt: ${report.executive_summary}`,
+      `Diễn biến:\n${timelineText}`,
+    ].join('\n');
+    try {
+      await navigator.clipboard.writeText(summaryText);
+    } catch {
+      // Clipboard may be unavailable in restricted contexts
+    }
+    onExportSuccess('Bản tóm tắt trình báo (đã sao chép)');
   };
 
   return (
@@ -97,7 +103,7 @@ export function IncidentReportModal({
           {hasDualSignal && (
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-finguard-alertWash text-finguard-alert border border-finguard-alert/25 text-xs font-semibold">
               <ShieldAlert className="w-3.5 h-3.5" />
-              Phát hiện tín hiệu kép (Scam + Biến động tiền)
+              Cảnh báo liên hoàn: Tin nhắn lừa đảo & giao dịch lạ
             </span>
           )}
         </div>
@@ -184,11 +190,11 @@ export function IncidentReportModal({
               </button>
               <button
                 type="button"
-                onClick={handleDownloadJson}
+                onClick={handleCopySummary}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-finguard-border bg-finguard-paper hover:bg-finguard-canvas text-xs font-medium text-finguard-ink transition-colors"
               >
-                <Download className="w-3.5 h-3.5" />
-                <span>Tải JSON</span>
+                <Copy className="w-3.5 h-3.5" />
+                <span>Sao chép tóm tắt</span>
               </button>
             </div>
           </div>
@@ -231,7 +237,7 @@ export function IncidentReportModal({
           {/* Executive Summary */}
           <div className="space-y-2">
             <h4 className="text-xs font-semibold text-finguard-muted">
-              Tóm tắt diễn biến vụ việc (AI tổng hợp phục vụ ngân hàng / công an)
+              Tóm tắt diễn biến sự việc (dùng gửi ngân hàng / cơ quan chức năng)
             </h4>
             <p className="font-serif text-[15px] leading-relaxed text-finguard-ink bg-finguard-canvas/60 border-l-2 border-finguard-plum pl-4 py-2.5">
               {report.executive_summary}

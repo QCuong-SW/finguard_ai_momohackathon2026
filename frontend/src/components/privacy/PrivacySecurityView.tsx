@@ -8,10 +8,9 @@ import {
   ShieldCheck,
   Trash2,
   ClipboardList,
-  Database,
   SlidersHorizontal,
+  CheckCircle2,
 } from 'lucide-react';
-import { sanitizePiiPreview } from '@/lib/format';
 import {
   SENSITIVE_FIELD_GROUPS,
   useSensitiveFields,
@@ -19,15 +18,19 @@ import {
 import type { AuditLogItem } from '@/types/finguard';
 
 interface PrivacySecurityViewProps {
-  useMock: boolean;
-  onToggleMock: () => void;
   auditLogs: AuditLogItem[];
   onWipeAllData: () => void;
 }
 
+const ACTION_LABELS: Record<AuditLogItem['action'], string> = {
+  PII_MASK: 'Che thông tin',
+  SCAN: 'Quét rủi ro',
+  EXPORT: 'Xuất hồ sơ',
+  LOGIN: 'Đăng nhập',
+  DATA_DELETE: 'Xóa dữ liệu',
+};
+
 export function PrivacySecurityView({
-  useMock,
-  onToggleMock,
   auditLogs,
   onWipeAllData,
 }: PrivacySecurityViewProps) {
@@ -35,31 +38,26 @@ export function PrivacySecurityView({
     useSensitiveFields();
 
   const [shareAnonScam, setShareAnonScam] = useState(true);
-  const [strictRagIsolation, setStrictRagIsolation] = useState(true);
-  const [piiTestText, setPiiTestText] = useState(
-    'Tôi là Nguyễn Văn A, SĐT 0987654321, CCCD 079201009988, vừa chuyển tiền tới STK 1029384756.'
-  );
+  const [privateDocMode, setPrivateDocMode] = useState(true);
   const [confirmWipe, setConfirmWipe] = useState(false);
-
-  const sanitizedPreview = sanitizePiiPreview(piiTestText);
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-finguard-ink tracking-tight">
-          Quyền riêng tư, che dữ liệu PII & bảo mật
+          Quyền riêng tư & bảo mật tài khoản
         </h1>
         <p className="text-sm text-finguard-muted mt-1 max-w-2xl">
-          Kiểm soát từng thông tin nhạy cảm hiển thị trên màn hình, cơ chế tự động che số định danh trước khi gửi AI và quyền xóa sạch dữ liệu của bạn bất cứ lúc nào.
+          Chủ động ẩn hoặc hiện từng thông tin tài chính trên màn hình và quản lý dữ liệu cá nhân của bạn bất cứ lúc nào.
         </p>
       </div>
 
-      {/* Privacy Controls */}
+      {/* Privacy Controls + Assurance Summary */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <section className="lg:col-span-7 rounded-2xl bg-finguard-paper border border-finguard-border p-5 space-y-4">
           <div className="flex items-center gap-2 text-sm font-semibold text-finguard-ink">
             <Lock className="w-4 h-4 text-finguard-plum" />
-            <span>Thiết lập bảo vệ dữ liệu cá nhân</span>
+            <span>Thiết lập bảo vệ thông tin cá nhân</span>
           </div>
 
           <div className="divide-y divide-finguard-border">
@@ -68,10 +66,10 @@ export function PrivacySecurityView({
               <div>
                 <div className="text-sm font-medium text-finguard-ink flex items-center gap-2">
                   <EyeOff className="w-4 h-4 text-finguard-muted" />
-                  <span>Ẩn toàn bộ thông tin nhạy cảm trên giao diện</span>
+                  <span>Ẩn toàn bộ thông tin nhạy cảm trên màn hình</span>
                 </div>
                 <p className="text-xs text-finguard-muted mt-0.5">
-                  Che nhanh toàn bộ số dư, tài khoản và số tiền (hoặc bật/tắt riêng từng mục ở danh sách bên dưới).
+                  Che nhanh số dư, số tài khoản và số tiền khi sử dụng nơi công cộng, hoặc bật/tắt riêng từng mục bên dưới.
                 </p>
               </div>
               <button
@@ -95,10 +93,10 @@ export function PrivacySecurityView({
             <div className="py-3.5 flex items-center justify-between gap-4">
               <div>
                 <div className="text-sm font-medium text-finguard-ink">
-                  Chia sẻ mẫu đường link lừa đảo đã ẩn danh
+                  Cảnh báo cộng đồng ẩn danh
                 </div>
                 <p className="text-xs text-finguard-muted mt-0.5">
-                  Chỉ gửi tên miền độc hại đã loại bỏ hoàn toàn tên và số điện thoại để cảnh báo cộng đồng.
+                  Chỉ chia sẻ tên miền độc hại đã loại bỏ hoàn toàn tên, số điện thoại và nội dung riêng tư để giúp người khác phòng tránh.
                 </p>
               </div>
               <button
@@ -118,60 +116,28 @@ export function PrivacySecurityView({
               </button>
             </div>
 
-            {/* Toggle 3: RAG Guardrail */}
+            {/* Toggle 3: Private Document Processing */}
             <div className="py-3.5 flex items-center justify-between gap-4">
               <div>
                 <div className="text-sm font-medium text-finguard-ink">
-                  Cô lập tài liệu RAG & chặn Prompt Injection
+                  Xử lý riêng tư hợp đồng tải lên
                 </div>
                 <p className="text-xs text-finguard-muted mt-0.5">
-                  Hợp đồng bạn tải lên chỉ được truy xuất trong phạm vi phiên làm việc của tài khoản này.
+                  Tài liệu bạn gửi chỉ được đọc trong phiên làm việc này, không lưu chung và không dùng để huấn luyện cho người khác.
                 </p>
               </div>
               <button
                 type="button"
                 role="switch"
-                aria-checked={strictRagIsolation}
-                onClick={() => setStrictRagIsolation((v) => !v)}
+                aria-checked={privateDocMode}
+                onClick={() => setPrivateDocMode((v) => !v)}
                 className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
-                  strictRagIsolation ? 'bg-finguard-safe' : 'bg-finguard-border'
+                  privateDocMode ? 'bg-finguard-safe' : 'bg-finguard-border'
                 }`}
               >
                 <span
                   className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                    strictRagIsolation ? 'translate-x-6' : 'translate-x-1'
-                  }`}
-                />
-              </button>
-            </div>
-
-            {/* Toggle 4: Mock vs Live Backend API */}
-            <div className="py-3.5 flex items-center justify-between gap-4">
-              <div>
-                <div className="text-sm font-medium text-finguard-ink flex items-center gap-2">
-                  <Database className="w-4 h-4 text-finguard-muted" />
-                  <span>Chế độ dữ liệu Mock (Contract-First Demo)</span>
-                </div>
-                <p className="text-xs text-finguard-muted mt-0.5">
-                  Tắt để kết nối trực tiếp tới Backend API tại{' '}
-                  <span className="font-medium text-finguard-ink break-all">
-                    {process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1'}
-                  </span>
-                  .
-                </p>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={useMock}
-                onClick={onToggleMock}
-                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
-                  useMock ? 'bg-finguard-plum' : 'bg-finguard-safe'
-                }`}
-              >
-                <span
-                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                    useMock ? 'translate-x-6' : 'translate-x-1'
+                    privateDocMode ? 'translate-x-6' : 'translate-x-1'
                   }`}
                 />
               </button>
@@ -179,36 +145,41 @@ export function PrivacySecurityView({
           </div>
         </section>
 
-        {/* Live PII Sanitizer Demo */}
-        <section className="lg:col-span-5 rounded-2xl bg-finguard-paper border border-finguard-border p-5 space-y-3.5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-sm font-semibold text-finguard-ink">
-              <ShieldCheck className="w-4 h-4 text-finguard-safe" />
-              <span>Kiểm thử bộ lọc PII Sanitizer</span>
+        {/* Consumer-friendly Privacy Assurance Card */}
+        <section className="lg:col-span-5 rounded-2xl bg-finguard-paper border border-finguard-border p-5 flex flex-col justify-between gap-4">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-sm font-semibold text-finguard-ink">
+                <ShieldCheck className="w-4 h-4 text-finguard-safe" />
+                <span>Lớp bảo vệ dữ liệu tự động</span>
+              </div>
+              <span className="px-2.5 py-0.5 rounded-full bg-finguard-safeWash text-finguard-safe text-[11px] font-semibold">
+                Đang bật
+              </span>
             </div>
-            <span className="px-2 py-0.5 rounded-full bg-finguard-safeWash text-finguard-safe text-[11px] font-semibold tabular-nums">
-              Đã che {sanitizedPreview.maskedCount} mục
-            </span>
+
+            <p className="text-xs text-finguard-muted leading-relaxed">
+              Mọi tin nhắn hoặc hợp đồng bạn gửi kiểm tra đều tự động được ẩn các thông tin định danh cá nhân trước khi phân tích.
+            </p>
+
+            <ul className="space-y-2.5 pt-1 text-xs text-finguard-ink">
+              <li className="flex items-start gap-2">
+                <CheckCircle2 className="w-4 h-4 text-finguard-safe shrink-0 mt-0.5" />
+                <span>Tự động che số điện thoại, số CCCD, mã OTP và số tài khoản ngân hàng.</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <CheckCircle2 className="w-4 h-4 text-finguard-safe shrink-0 mt-0.5" />
+                <span>Không lưu mật khẩu hay mã xác thực giao dịch của bạn.</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <CheckCircle2 className="w-4 h-4 text-finguard-safe shrink-0 mt-0.5" />
+                <span>Bạn toàn quyền xóa toàn bộ lịch sử kiểm tra và tài liệu chỉ bằng một chạm.</span>
+              </li>
+            </ul>
           </div>
 
-          <p className="text-xs text-finguard-muted leading-relaxed">
-            Nhập thử đoạn văn chứa SĐT, CCCD hoặc số tài khoản để xem chính xác nội dung sau khi qua bộ lọc bảo vệ trước khi gửi AI.
-          </p>
-
-          <textarea
-            rows={4}
-            value={piiTestText}
-            onChange={(e) => setPiiTestText(e.target.value)}
-            className="w-full rounded-xl border border-finguard-border bg-finguard-canvas px-3 py-2.5 text-xs text-finguard-ink focus:outline-none focus:bg-finguard-paper focus:border-finguard-plum"
-          />
-
-          <div className="rounded-xl bg-finguard-safeWash/60 border border-finguard-safe/20 p-3 space-y-1">
-            <div className="text-[11px] font-semibold text-finguard-safe">
-              Dữ liệu sau khi che (gửi tới mô hình AI):
-            </div>
-            <p className="text-xs text-finguard-ink leading-relaxed break-words">
-              {sanitizedPreview.sanitized}
-            </p>
+          <div className="rounded-xl bg-finguard-safeWash/60 border border-finguard-safe/20 px-3.5 py-2.5 text-xs text-finguard-safe font-medium">
+            Tuân thủ nguyên tắc bảo vệ dữ liệu cá nhân theo Nghị định 13/2023/NĐ-CP.
           </div>
         </section>
       </div>
@@ -219,10 +190,10 @@ export function PrivacySecurityView({
           <div>
             <div className="flex items-center gap-2 text-sm font-semibold text-finguard-ink">
               <SlidersHorizontal className="w-4 h-4 text-finguard-plum" />
-              <span>Kiểm soát ẩn / hiện từng loại thông tin</span>
+              <span>Tùy chọn ẩn / hiện từng mục thông tin</span>
             </div>
             <p className="text-xs text-finguard-muted mt-0.5">
-              Bật để che thông tin đó (hiển thị dạng ••••), hoặc bấm trực tiếp biểu tượng mắt cạnh từng số liệu ở các màn hình khác.
+              Bật để che riêng từng loại số liệu (hiển thị dạng ••••), hoặc bấm trực tiếp biểu tượng mắt cạnh từng số ở các màn hình khác.
             </p>
           </div>
 
@@ -296,32 +267,32 @@ export function PrivacySecurityView({
         </div>
       </section>
 
-      {/* Audit Logs */}
+      {/* Recent Security Activity */}
       <section className="rounded-2xl bg-finguard-paper border border-finguard-border overflow-hidden">
         <div className="px-5 py-4 border-b border-finguard-border flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm font-semibold text-finguard-ink">
             <ClipboardList className="w-4 h-4 text-finguard-muted" />
-            <span>Nhật ký kiểm toán bảo mật (Audit Logs)</span>
+            <span>Hoạt động bảo mật gần đây</span>
           </div>
           <span className="text-xs text-finguard-muted tabular-nums">
-            {auditLogs.length} sự kiện
+            {auditLogs.length} hoạt động
           </span>
         </div>
 
         <div className="divide-y divide-finguard-border">
-          {auditLogs.map((log) => (
+          {auditLogs.slice(0, 8).map((log) => (
             <div
               key={log.id}
               className="px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
             >
               <div className="flex items-start sm:items-center gap-2.5 min-w-0">
-                <span className="px-2 py-0.5 rounded bg-finguard-canvas border border-finguard-border font-semibold text-finguard-ink shrink-0">
-                  {log.action}
+                <span className="px-2 py-0.5 rounded bg-finguard-canvas border border-finguard-border font-medium text-finguard-ink shrink-0">
+                  {ACTION_LABELS[log.action] || log.action}
                 </span>
                 <span className="text-finguard-ink truncate">{log.detail}</span>
               </div>
               <div className="text-finguard-muted tabular-nums shrink-0">
-                IP {log.ip_address_masked} ({log.created_at})
+                {log.created_at}
               </div>
             </div>
           ))}
@@ -335,7 +306,7 @@ export function PrivacySecurityView({
             Xóa toàn bộ dữ liệu cá nhân của tôi
           </h2>
           <p className="text-xs text-finguard-muted mt-1 max-w-xl leading-relaxed">
-            Thao tác này xóa sạch lịch sử quét tin nhắn, hợp đồng đã tải lên, hồ sơ sự cố tạm và nhật ký phiên làm việc trên thiết bị.
+            Xóa sạch lịch sử kiểm tra tin nhắn, hợp đồng đã tải lên và các hồ sơ sự cố đã tạo khỏi phiên làm việc của bạn.
           </p>
         </div>
 

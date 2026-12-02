@@ -66,7 +66,7 @@ export function ScamScannerView({
     setInputText(
       'Em là cán bộ phòng CSGT, thông báo anh/chị có biên phạt nguội 5.000.000đ vi phạm giao thông. Bấm vào link http://tra-cuu-phat-nguoi-cand.online/pay để nộp ngay trong 24h, nếu không sẽ khóa tài khoản ngân hàng và khởi tố hình sự!'
     );
-    setContextNote(`Ảnh chụp màn hình: ${file.name} (OCR tiếng Việt)`);
+    setContextNote(`Ảnh chụp màn hình: ${file.name}`);
     setErrorMsg(null);
   };
 
@@ -99,7 +99,7 @@ export function ScamScannerView({
       onScanComplete(res);
     } catch {
       setErrorMsg(
-        'Không thể kết nối tới máy chủ phân tích. Kiểm tra Backend hoặc bật chế độ Mock ở thanh bên trái.'
+        'Tạm thời chưa thể kết nối hệ thống kiểm tra. Vui lòng thử lại sau ít phút.'
       );
     } finally {
       setIsScanning(false);
@@ -112,10 +112,10 @@ export function ScamScannerView({
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-finguard-ink tracking-tight">
-            Quét lừa đảo & giải mã thao túng tâm lý
+            Kiểm tra tin nhắn & đường dẫn lừa đảo
           </h1>
           <p className="text-sm text-finguard-muted mt-1 max-w-2xl">
-            Dán tin nhắn Zalo/SMS, đường link lạ hoặc tải ảnh chụp đoạn chat để hệ thống chấm điểm rủi ro và chỉ rõ dấu hiệu thao túng.
+            Dán tin nhắn Zalo/SMS, đường link lạ hoặc tải ảnh chụp đoạn chat để nhận diện sớm dấu hiệu lừa đảo và nhận hướng dẫn xử lý an toàn.
           </p>
         </div>
       </div>
@@ -132,8 +132,8 @@ export function ScamScannerView({
             {(
               [
                 { id: 'TEXT', label: 'Dán tin nhắn', icon: MessageSquareText },
-                { id: 'URL', label: 'Kiểm tra URL', icon: Link2 },
-                { id: 'IMAGE', label: 'Ảnh chụp chat (OCR)', icon: ImageUp },
+                { id: 'URL', label: 'Kiểm tra đường link', icon: Link2 },
+                { id: 'IMAGE', label: 'Ảnh chụp màn hình', icon: ImageUp },
               ] as const
             ).map((tab) => {
               const Icon = tab.icon;
@@ -171,7 +171,7 @@ export function ScamScannerView({
                 onClick={() => {
                   setMode(preset.type === 'URL' ? 'URL' : 'TEXT');
                   setInputText(preset.content);
-                  setContextNote('Kịch bản mẫu kiểm thử');
+                  setContextNote('Mẫu tình huống phổ biến');
                   setErrorMsg(null);
                 }}
                 className="px-2.5 py-1 rounded-md border border-finguard-border bg-finguard-canvas hover:border-finguard-plum/40 hover:text-finguard-plum text-xs text-finguard-ink transition-colors"
@@ -222,7 +222,7 @@ export function ScamScannerView({
                     {uploadedFileName}
                   </div>
                   <p className="text-xs text-finguard-safe mt-0.5">
-                    Đã trích xuất văn bản tiếng Việt (OCR) vào ô bên dưới để bạn kiểm tra trước khi quét.
+                    Đã đọc nội dung chữ từ ảnh vào ô bên dưới để bạn kiểm tra trước khi quét.
                   </p>
                 </div>
                 <button
@@ -290,8 +290,8 @@ export function ScamScannerView({
               <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
               <span>
                 {piiCheck.maskedCount > 0
-                  ? `PII Guard sẽ tự động che ${piiCheck.maskedCount} chuỗi số nhạy cảm trước khi phân tích.`
-                  : 'Số điện thoại, CCCD và số tài khoản luôn được tự động che trước khi gửi AI.'}
+                  ? `Hệ thống sẽ tự động che ${piiCheck.maskedCount} thông tin số nhạy cảm trước khi kiểm tra.`
+                  : 'Số điện thoại, CCCD và số tài khoản luôn được tự động che để bảo vệ quyền riêng tư.'}
               </span>
             </div>
             {inputText && (

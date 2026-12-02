@@ -1,11 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import {
-  apiService,
-  getUseMockMode,
-  setUseMockMode,
-} from '@/services/api';
+import { apiService } from '@/services/api';
 import mockFinance from '@/services/mockData/mockFinance.json';
 import mockIncident from '@/services/mockData/mockIncident.json';
 import { AppShell } from '@/components/layout/AppShell';
@@ -34,8 +30,6 @@ export default function FinGuardApp() {
     'ADVISOR' | 'INCIDENT'
   >('ADVISOR');
 
-  // Privacy & Runtime Mode
-  const [useMock, setUseMock] = useState(getUseMockMode());
   const [cardFrozen, setCardFrozen] = useState(false);
 
   // Domain States
@@ -86,7 +80,7 @@ export default function FinGuardApp() {
     []
   );
 
-  // Sync financial health & audit logs when switching Mock/Live mode
+  // Sync financial health & security activity from service
   useEffect(() => {
     apiService
       .getFinancialHealth()
@@ -96,11 +90,7 @@ export default function FinGuardApp() {
         }
       })
       .catch(() => {
-        pushToast(
-          'warning',
-          'Không kết nối được Backend API',
-          'Đang giữ dữ liệu gần nhất. Bật lại chế độ Mock để kiểm thử ngoại tuyến.'
-        );
+        // Keep cached data seamlessly when service is temporarily unreachable
       });
 
     apiService
@@ -110,10 +100,8 @@ export default function FinGuardApp() {
           setAuditLogs(logs);
         }
       })
-      .catch(() => {
-        // Keep current audit logs on offline fallback
-      });
-  }, [useMock, pushToast]);
+      .catch(() => {});
+  }, []);
 
   const handleFieldToggle = useCallback(
     (fieldId: string, masked: boolean, label?: string) => {
@@ -143,19 +131,6 @@ export default function FinGuardApp() {
     },
     [appendAudit, pushToast]
   );
-
-  const handleToggleMock = () => {
-    const next = !useMock;
-    setUseMockMode(next);
-    setUseMock(next);
-    pushToast(
-      'info',
-      next ? 'Đã chuyển sang dữ liệu Mock' : 'Đã chuyển sang Live Backend API',
-      next
-        ? 'Hoạt động độc lập với bộ dữ liệu hợp đồng API mẫu.'
-        : 'Các yêu cầu sẽ gọi trực tiếp tới Backend NestJS.'
-    );
-  };
 
   const handleNavigate = (
     tab: ActiveTab,
@@ -332,8 +307,6 @@ export default function FinGuardApp() {
         activeTab={activeTab}
         onTabChange={(tab) => handleNavigate(tab)}
         anomalyCount={pendingAnomalyCount}
-        useMock={useMock}
-        onToggleMock={handleToggleMock}
         persona={persona}
       >
         {activeTab === 'OVERVIEW' && (
@@ -415,8 +388,6 @@ export default function FinGuardApp() {
 
         {activeTab === 'PRIVACY' && (
           <PrivacySecurityView
-            useMock={useMock}
-            onToggleMock={handleToggleMock}
             auditLogs={auditLogs}
             onWipeAllData={handleWipeAllData}
           />

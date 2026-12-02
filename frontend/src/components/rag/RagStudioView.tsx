@@ -50,10 +50,10 @@ export function RagStudioView({
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold text-finguard-ink tracking-tight">
-          Bóc tách hợp đồng & kho kiến thức tài chính (RAG)
+          Kiểm tra hợp đồng & phát hiện điều khoản bất lợi
         </h1>
         <p className="text-sm text-finguard-muted mt-1 max-w-2xl">
-          Tải lên hợp đồng vay, điều khoản mở thẻ tín dụng hoặc mở thư viện quy định mẫu để AI chỉ rõ bẫy chữ nhỏ và trả lời kèm trích dẫn điều khoản.
+          Tải lên hợp đồng vay, điều khoản mở thẻ tín dụng hoặc chọn tài liệu mẫu để nhanh chóng phát hiện các bẫy chữ nhỏ và hỏi đáp trực tiếp.
         </p>
       </div>
 
@@ -95,11 +95,11 @@ export function RagStudioView({
             </div>
             <div className="text-sm font-semibold text-finguard-ink">
               {analyzing
-                ? 'Đang phân tách đoạn và rà soát bẫy chữ nhỏ...'
+                ? 'Đang rà soát các điều khoản và phí ẩn...'
                 : 'Tải lên hợp đồng PDF, Word hoặc ảnh chụp'}
             </div>
             <p className="text-xs text-finguard-muted mt-1.5 max-w-xs leading-relaxed">
-              Tài liệu cá nhân được cô lập theo tài khoản của bạn, không chia sẻ sang kho dữ liệu người dùng khác.
+              Tài liệu của bạn chỉ được đọc trong phiên này, đảm bảo riêng tư và không chia sẻ ra bên ngoài.
             </p>
           </div>
         </div>
