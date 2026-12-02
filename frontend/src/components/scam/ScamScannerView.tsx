@@ -2,13 +2,11 @@
 
 import React, { useState, useRef } from 'react';
 import {
-  MessageSquareText,
-  Link2,
-  ImageUp,
   Search,
   FileWarning,
   ShieldCheck,
-  Upload,
+  ImageUp,
+  ClipboardPaste,
   X,
   History,
 } from 'lucide-react';
@@ -26,7 +24,7 @@ interface ScamScannerViewProps {
   onCreateIncidentFromScan: (scan: ScamScanResult) => void;
 }
 
-type InputMode = 'TEXT' | 'URL' | 'IMAGE';
+const URL_ONLY_RE = /^https?:\/\/\S+$/i;
 
 export function ScamScannerView({
   latestScan,
@@ -34,20 +32,58 @@ export function ScamScannerView({
   onScanComplete,
   onCreateIncidentFromScan,
 }: ScamScannerViewProps) {
-  const [mode, setMode] = useState<InputMode>('TEXT');
   const [inputText, setInputText] = useState('');
-  const [contextNote, setContextNote] = useState('');
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
   const [uploadedPreviewUrl, setUploadedPreviewUrl] = useState<string | null>(
     null
   );
-  const [isDragging, setIsDragging] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const presets = apiService.getScamPresets();
   const piiCheck = sanitizePiiPreview(inputText);
+
+  const runScan = async (
+    rawContent: string,
+    forcedType?: 'TEXT' | 'URL' | 'IMAGE',
+    context?: string
+  ) => {
+    const trimmed = rawContent.trim();
+    if (!trimmed) {
+      setErrorMsg('Hãy dán tin nhắn, đường link lạ hoặc chọn ảnh chụp để kiểm tra.');
+      return;
+    }
+    const inferredType: 'TEXT' | 'URL' | 'IMAGE' =
+      forcedType || (URL_ONLY_RE.test(trimmed) ? 'URL' : 'TEXT');
+
+    setErrorMsg(null);
+    setIsScanning(true);
+    try {
+      const res = await apiService.scanContent(inferredType, trimmed, context);
+      onScanComplete(res);
+    } catch {
+      setErrorMsg(
+        'Tạm thời chưa thể kết nối hệ thống kiểm tra. Vui lòng thử lại sau ít phút.'
+      );
+    } finally {
+      setIsScanning(false);
+    }
+  };
+
+  const handlePasteAndScan = async () => {
+    try {
+      const clip = await navigator.clipboard.readText();
+      if (clip.trim()) {
+        setInputText(clip.trim());
+        await runScan(clip.trim());
+      } else {
+        setErrorMsg('Bộ nhớ tạm đang trống. Bạn hãy sao chép tin nhắn rồi bấm lại.');
+      }
+    } catch {
+      setErrorMsg('Trình duyệt chưa cấp quyền dán nhanh — bạn có thể bấm Ctrl+V vào ô bên trên.');
+    }
+  };
 
   const handleFileSelected = (file: File) => {
     setUploadedFileName(file.name);
@@ -59,145 +95,98 @@ export function ScamScannerView({
         }
       };
       reader.readAsDataURL(file);
-    } else {
-      setUploadedPreviewUrl(null);
     }
-    // Simulated OCR extraction preview so user can immediately scan screenshot text
-    setInputText(
-      'Em là cán bộ phòng CSGT, thông báo anh/chị có biên phạt nguội 5.000.000đ vi phạm giao thông. Bấm vào link http://tra-cuu-phat-nguoi-cand.online/pay để nộp ngay trong 24h, nếu không sẽ khóa tài khoản ngân hàng và khởi tố hình sự!'
-    );
-    setContextNote(`Ảnh chụp màn hình: ${file.name}`);
-    setErrorMsg(null);
-  };
-
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file) {
-      handleFileSelected(file);
-    }
-  };
-
-  const handleScan = async () => {
-    if (!inputText.trim()) {
-      setErrorMsg(
-        mode === 'URL'
-          ? 'Nhập đường dẫn URL cần kiểm tra trước khi quét.'
-          : 'Nhập nội dung tin nhắn hoặc tải ảnh chụp màn hình để phân tích.'
-      );
-      return;
-    }
-    setErrorMsg(null);
-    setIsScanning(true);
-    try {
-      const res = await apiService.scanContent(
-        mode,
-        inputText.trim(),
-        contextNote || undefined
-      );
-      onScanComplete(res);
-    } catch {
-      setErrorMsg(
-        'Tạm thời chưa thể kết nối hệ thống kiểm tra. Vui lòng thử lại sau ít phút.'
-      );
-    } finally {
-      setIsScanning(false);
-    }
+    const extractedSample =
+      'Em là cán bộ phòng CSGT, thông báo anh/chị có biên phạt nguội 5.000.000đ vi phạm giao thông. Bấm vào link http://tra-cuu-phat-nguoi-cand.online/pay để nộp ngay trong 24h, nếu không sẽ khóa tài khoản ngân hàng và khởi tố hình sự!';
+    setInputText(extractedSample);
+    void runScan(extractedSample, 'IMAGE', `Ảnh chụp màn hình: ${file.name}`);
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-finguard-ink tracking-tight">
-            Kiểm tra tin nhắn & đường dẫn lừa đảo
-          </h1>
-          <p className="text-sm text-finguard-muted mt-1 max-w-2xl">
-            Dán tin nhắn Zalo/SMS, đường link lạ hoặc tải ảnh chụp đoạn chat để nhận diện sớm dấu hiệu lừa đảo và nhận hướng dẫn xử lý an toàn.
-          </p>
-        </div>
+    <div className="space-y-5">
+      {/* Compact Header */}
+      <div>
+        <h1 className="text-xl sm:text-2xl font-bold text-finguard-ink tracking-tight">
+          Kiểm tra tin nhắn & đường link lừa đảo
+        </h1>
+        <p className="text-xs sm:text-sm text-finguard-muted mt-0.5">
+          Dán trực tiếp tin nhắn, đường link hoặc tải ảnh chụp — hệ thống tự nhận diện và cảnh báo ngay.
+        </p>
       </div>
 
-      {/* Scanner Input Workspace */}
-      <section className="rounded-2xl bg-finguard-paper border border-finguard-border p-5 sm:p-6 space-y-5">
-        {/* Mode Switcher */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div
-            className="inline-flex rounded-lg bg-finguard-canvas p-1 border border-finguard-border"
-            role="tablist"
-            aria-label="Chọn nguồn dữ liệu quét"
-          >
-            {(
-              [
-                { id: 'TEXT', label: 'Dán tin nhắn', icon: MessageSquareText },
-                { id: 'URL', label: 'Kiểm tra đường link', icon: Link2 },
-                { id: 'IMAGE', label: 'Ảnh chụp màn hình', icon: ImageUp },
-              ] as const
-            ).map((tab) => {
-              const Icon = tab.icon;
-              const active = mode === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => {
-                    setMode(tab.id);
-                    setErrorMsg(null);
-                  }}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
-                    active
-                      ? 'bg-finguard-paper text-finguard-plum shadow-sm font-semibold'
-                      : 'text-finguard-muted hover:text-finguard-ink'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Preset demo triggers */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs text-finguard-muted mr-1">Thử mẫu nhanh:</span>
-            {presets.map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => {
-                  setMode(preset.type === 'URL' ? 'URL' : 'TEXT');
-                  setInputText(preset.content);
-                  setContextNote('Mẫu tình huống phổ biến');
-                  setErrorMsg(null);
-                }}
-                className="px-2.5 py-1 rounded-md border border-finguard-border bg-finguard-canvas hover:border-finguard-plum/40 hover:text-finguard-plum text-xs text-finguard-ink transition-colors"
-              >
-                {preset.label}
-              </button>
-            ))}
-          </div>
+      {/* Single Unified Smart Input Box */}
+      <section className="rounded-2xl bg-finguard-paper border border-finguard-border p-4 sm:p-5 space-y-3.5">
+        <div className="relative">
+          <textarea
+            id="scam-input-box"
+            rows={3}
+            value={inputText}
+            onChange={(e) => setInputText(e.target.value)}
+            onKeyDown={(e) => {
+              if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                e.preventDefault();
+                void runScan(inputText);
+              }
+            }}
+            placeholder="Dán tin nhắn Zalo/SMS hoặc đường link nghi ngờ vào đây..."
+            className="w-full rounded-xl border border-finguard-border bg-finguard-canvas px-4 py-3 pr-10 text-sm text-finguard-ink placeholder:text-finguard-muted/70 focus:outline-none focus:bg-finguard-paper focus:border-finguard-plum focus:ring-2 focus:ring-finguard-plum/15 transition leading-relaxed"
+          />
+          {inputText && (
+            <button
+              type="button"
+              onClick={() => {
+                setInputText('');
+                setUploadedFileName(null);
+                setUploadedPreviewUrl(null);
+                setErrorMsg(null);
+              }}
+              className="absolute top-2.5 right-2.5 p-1 rounded-md text-finguard-muted hover:text-finguard-ink hover:bg-finguard-paper"
+              aria-label="Xóa nội dung"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
 
-        {/* Image Upload Drag & Drop Zone */}
-        {mode === 'IMAGE' && (
-          <div
-            onDragOver={(e) => {
-              e.preventDefault();
-              setIsDragging(true);
-            }}
-            onDragLeave={() => setIsDragging(false)}
-            onDrop={handleDrop}
-            onClick={() => fileInputRef.current?.click()}
-            className={`cursor-pointer rounded-xl border-2 border-dashed p-5 text-center transition-colors ${
-              isDragging
-                ? 'border-finguard-plum bg-finguard-plumWash/50'
-                : 'border-finguard-border bg-finguard-canvas hover:border-finguard-plum/50'
-            }`}
-          >
+        {/* Optional Uploaded Screenshot Pill */}
+        {uploadedFileName && (
+          <div className="flex items-center gap-3 px-3 py-2 rounded-xl bg-finguard-canvas border border-finguard-border text-xs">
+            {uploadedPreviewUrl && (
+              <img
+                src={uploadedPreviewUrl}
+                alt="Ảnh đã tải"
+                className="w-9 h-9 object-cover rounded-md border border-finguard-border shrink-0"
+              />
+            )}
+            <span className="font-medium text-finguard-ink truncate">
+              Đã đọc ảnh: {uploadedFileName}
+            </span>
+          </div>
+        )}
+
+        {/* Primary Action Row (1-click paste, 1-click upload, 1-click scan) */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void runScan(inputText)}
+              disabled={isScanning}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-finguard-plum hover:bg-finguard-plumHover text-white text-sm font-semibold transition-colors disabled:opacity-60"
+            >
+              <Search className="w-4 h-4" />
+              <span>{isScanning ? 'Đang kiểm tra...' : 'Kiểm tra ngay'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handlePasteAndScan}
+              disabled={isScanning}
+              className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg border border-finguard-border bg-finguard-canvas hover:bg-finguard-plumWash hover:text-finguard-plum text-xs font-medium text-finguard-ink transition-colors"
+            >
+              <ClipboardPaste className="w-3.5 h-3.5" />
+              <span>Dán & quét</span>
+            </button>
+
             <input
               ref={fileInputRef}
               type="file"
@@ -208,139 +197,63 @@ export function ScamScannerView({
                 if (file) handleFileSelected(file);
               }}
             />
-            {uploadedFileName ? (
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-4 text-left">
-                {uploadedPreviewUrl && (
-                  <img
-                    src={uploadedPreviewUrl}
-                    alt="Xem trước ảnh chụp màn hình"
-                    className="w-20 h-20 object-cover rounded-lg border border-finguard-border"
-                  />
-                )}
-                <div>
-                  <div className="text-sm font-semibold text-finguard-ink">
-                    {uploadedFileName}
-                  </div>
-                  <p className="text-xs text-finguard-safe mt-0.5">
-                    Đã đọc nội dung chữ từ ảnh vào ô bên dưới để bạn kiểm tra trước khi quét.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setUploadedFileName(null);
-                    setUploadedPreviewUrl(null);
-                  }}
-                  className="p-1.5 rounded-lg border border-finguard-border bg-finguard-paper text-finguard-muted hover:text-finguard-ink"
-                  aria-label="Gỡ ảnh đã chọn"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            ) : (
-              <div className="space-y-1.5">
-                <Upload className="w-6 h-6 text-finguard-plum mx-auto" />
-                <div className="text-sm font-medium text-finguard-ink">
-                  Kéo thả ảnh chụp màn hình tin nhắn hoặc bấm để chọn tệp
-                </div>
-                <p className="text-xs text-finguard-muted">
-                  Hỗ trợ PNG, JPG, WebP. Hệ thống tự động bóc tách văn bản tiếng Việt và che thông tin cá nhân.
-                </p>
-              </div>
-            )}
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isScanning}
+              className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg border border-finguard-border bg-finguard-canvas hover:bg-finguard-plumWash hover:text-finguard-plum text-xs font-medium text-finguard-ink transition-colors"
+            >
+              <ImageUp className="w-3.5 h-3.5" />
+              <span>Quét từ ảnh</span>
+            </button>
           </div>
-        )}
 
-        {/* Text / URL Input */}
-        <div className="space-y-2">
-          <label
-            htmlFor="scam-input-box"
-            className="block text-xs font-medium text-finguard-ink"
-          >
-            {mode === 'URL'
-              ? 'Đường dẫn URL nghi ngờ'
-              : mode === 'IMAGE'
-              ? 'Văn bản trích xuất từ ảnh (có thể chỉnh sửa)'
-              : 'Nội dung tin nhắn, cuộc gọi hoặc đoạn chat'}
-          </label>
-          {mode === 'URL' ? (
-            <input
-              id="scam-input-box"
-              type="url"
-              value={inputText}
-              onChange={(e) => setInputText(e.target.value)}
-              placeholder="Ví dụ: http://tra-cuu-phat-nguoi-cand.online/pay"
-              className="w-full rounded-xl border border-finguard-border bg-finguard-canvas px-4 py-3 text-sm text-finguard-ink placeholder:text-finguard-muted/70 focus:outline-none focus:bg-finguard-paper focus:border-finguard-plum focus:ring-2 focus:ring-finguard-plum/15 transition"
-            />
-          ) : (
-            <textarea
-              id="scam-input-box"
-              rows={4}
-              value={inputText}
-              onChange={(e) => setInputText(e.target.value)}
-              placeholder="Dán nội dung tin nhắn hoặc lời thoại cuộc gọi cần kiểm tra..."
-              className="w-full rounded-xl border border-finguard-border bg-finguard-canvas px-4 py-3 text-sm text-finguard-ink placeholder:text-finguard-muted/70 focus:outline-none focus:bg-finguard-paper focus:border-finguard-plum focus:ring-2 focus:ring-finguard-plum/15 transition leading-relaxed"
-            />
-          )}
-
-          {/* Live PII Shield Feedback */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-1.5 text-finguard-safe">
-              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-              <span>
-                {piiCheck.maskedCount > 0
-                  ? `Hệ thống sẽ tự động che ${piiCheck.maskedCount} thông tin số nhạy cảm trước khi kiểm tra.`
-                  : 'Số điện thoại, CCCD và số tài khoản luôn được tự động che để bảo vệ quyền riêng tư.'}
-              </span>
-            </div>
-            {inputText && (
-              <button
-                type="button"
-                onClick={() => {
-                  setInputText('');
-                  setUploadedFileName(null);
-                  setUploadedPreviewUrl(null);
-                }}
-                className="text-finguard-muted hover:text-finguard-ink self-start sm:self-auto"
-              >
-                Xóa nội dung
-              </button>
-            )}
+          <div className="flex items-center gap-1.5 text-[11px] text-finguard-safe">
+            <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              {piiCheck.maskedCount > 0
+                ? `Tự động che ${piiCheck.maskedCount} số nhạy cảm`
+                : 'Tự động che SĐT, CCCD & STK'}
+            </span>
           </div>
+        </div>
+
+        {/* 1-Click Quick Samples (Auto-scan immediately!) */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-finguard-border">
+          <span className="text-[11px] text-finguard-muted mr-1">Thử 1 chạm:</span>
+          {presets.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              disabled={isScanning}
+              onClick={() => {
+                setInputText(preset.content);
+                setUploadedFileName(null);
+                setUploadedPreviewUrl(null);
+                void runScan(
+                  preset.content,
+                  preset.type === 'URL' ? 'URL' : 'TEXT',
+                  preset.label
+                );
+              }}
+              className="px-2.5 py-1 rounded-full border border-finguard-border bg-finguard-canvas hover:border-finguard-plum/40 hover:text-finguard-plum text-xs text-finguard-ink transition-colors"
+            >
+              {preset.label}
+            </button>
+          ))}
         </div>
 
         {errorMsg && (
-          <div className="rounded-lg border border-finguard-alert/30 bg-finguard-alertWash px-3.5 py-2.5 text-xs text-finguard-alert">
+          <div className="rounded-lg border border-finguard-alert/30 bg-finguard-alertWash px-3.5 py-2 text-xs text-finguard-alert">
             {errorMsg}
           </div>
         )}
-
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={handleScan}
-            disabled={isScanning}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-finguard-plum hover:bg-finguard-plumHover text-white text-sm font-semibold transition-colors disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-finguard-plum focus-visible:ring-offset-2"
-          >
-            <Search className="w-4 h-4" />
-            <span>{isScanning ? 'Đang phân tích kịch bản...' : 'Phân tích rủi ro'}</span>
-          </button>
-
-          <input
-            type="text"
-            value={contextNote}
-            onChange={(e) => setContextNote(e.target.value)}
-            placeholder="Bối cảnh thêm (tuỳ chọn, ví dụ: Zalo số lạ)"
-            className="flex-1 min-w-[200px] rounded-lg border border-finguard-border bg-finguard-canvas px-3 py-2 text-xs text-finguard-ink placeholder:text-finguard-muted/70 focus:outline-none focus:bg-finguard-paper focus:border-finguard-plum"
-          />
-        </div>
       </section>
 
-      {/* XAI Result Dossier */}
+      {/* Clean Verdict Card */}
       {latestScan && (
         <section
-          className={`rounded-2xl bg-finguard-paper border p-5 sm:p-6 space-y-6 ${
+          className={`rounded-2xl bg-finguard-paper border p-5 space-y-5 ${
             latestScan.risk_level === 'CRITICAL'
               ? 'border-finguard-alert/35'
               : latestScan.risk_level === 'SUSPICIOUS'
@@ -348,24 +261,27 @@ export function ScamScannerView({
               : 'border-finguard-safe/30'
           }`}
         >
-          {/* Top Verdict Strip */}
-          <div className="flex flex-col md:flex-row items-center md:items-start gap-6 pb-5 border-b border-finguard-border">
+          <div className="flex flex-col md:flex-row items-center md:items-start gap-5 pb-4 border-b border-finguard-border">
             <div className="shrink-0">
               <GaugeMeter
                 score={latestScan.risk_score}
                 level={latestScan.risk_level}
-                caption={`Mã quét: ${latestScan.scan_id}`}
+                size="sm"
               />
             </div>
 
-            <div className="flex-1 space-y-3 text-left">
+            <div className="flex-1 space-y-2.5 text-left">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-lg font-bold text-finguard-ink leading-snug">
-                  Kết luận phân tích lừa đảo
+                <h2 className="text-base sm:text-lg font-bold text-finguard-ink">
+                  {latestScan.risk_level === 'CRITICAL'
+                    ? 'Cảnh báo lừa đảo nguy hiểm'
+                    : latestScan.risk_level === 'SUSPICIOUS'
+                    ? 'Có dấu hiệu đáng ngờ — cần xác minh'
+                    : 'Nội dung có vẻ an toàn'}
                 </h2>
                 {latestScan.scanned_at && (
                   <span className="text-xs text-finguard-muted tabular-nums">
-                    Quét lúc {latestScan.scanned_at}
+                    Lúc {latestScan.scanned_at}
                   </span>
                 )}
               </div>
@@ -375,21 +291,20 @@ export function ScamScannerView({
               </p>
 
               {latestScan.risk_level !== 'SAFE' && (
-                <div className="pt-1 flex flex-wrap gap-2.5">
+                <div className="pt-1">
                   <button
                     type="button"
                     onClick={() => onCreateIncidentFromScan(latestScan)}
                     className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-finguard-alert text-white hover:bg-finguard-alert/90 text-xs font-semibold transition-colors"
                   >
                     <FileWarning className="w-3.5 h-3.5" />
-                    <span>Đưa vào Hồ sơ báo cáo sự cố</span>
+                    <span>Lập đơn trình báo ngay</span>
                   </button>
                 </div>
               )}
             </div>
           </div>
 
-          {/* Inline Evidence Highlighting + Tactics */}
           <HighlightedText
             originalText={
               latestScan.original_content ||
@@ -400,7 +315,6 @@ export function ScamScannerView({
             tactics={latestScan.psychological_manipulation}
           />
 
-          {/* URL Analysis + Checklist */}
           <UrlInspector
             urlAnalysis={latestScan.url_analysis}
             checklist={latestScan.actionable_checklist}
@@ -408,12 +322,12 @@ export function ScamScannerView({
         </section>
       )}
 
-      {/* Recent Scan History */}
-      {scanHistory.length > 0 && (
-        <section className="rounded-2xl bg-finguard-paper border border-finguard-border p-5 space-y-3">
-          <div className="flex items-center gap-2 text-sm font-semibold text-finguard-ink">
-            <History className="w-4 h-4 text-finguard-muted" />
-            <span>Lịch sử kiểm tra gần đây</span>
+      {/* Compact Recent History */}
+      {scanHistory.length > 1 && (
+        <section className="rounded-2xl bg-finguard-paper border border-finguard-border p-4 space-y-2">
+          <div className="flex items-center gap-2 text-xs font-semibold text-finguard-muted">
+            <History className="w-3.5 h-3.5" />
+            <span>Đã kiểm tra gần đây</span>
           </div>
           <div className="divide-y divide-finguard-border">
             {scanHistory.map((item) => (
@@ -421,19 +335,13 @@ export function ScamScannerView({
                 key={item.scan_id}
                 type="button"
                 onClick={() => onScanComplete(item)}
-                className="w-full py-3 flex items-center justify-between gap-4 text-left hover:bg-finguard-canvas/70 px-2 rounded-lg transition-colors"
+                className="w-full py-2.5 flex items-center justify-between gap-3 text-left hover:bg-finguard-canvas/70 px-2 rounded-lg transition-colors"
               >
-                <div className="min-w-0">
-                  <div className="text-sm font-medium text-finguard-ink truncate">
-                    {item.summary}
-                  </div>
-                  <div className="text-xs text-finguard-muted mt-0.5 tabular-nums">
-                    {item.scan_id}
-                    {item.scanned_at ? ` (${item.scanned_at})` : ''}
-                  </div>
-                </div>
+                <span className="text-xs font-medium text-finguard-ink truncate">
+                  {item.summary}
+                </span>
                 <span
-                  className={`shrink-0 px-2.5 py-0.5 rounded-full text-xs font-semibold tabular-nums ${
+                  className={`shrink-0 px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums ${
                     item.risk_level === 'CRITICAL'
                       ? 'bg-finguard-alertWash text-finguard-alert'
                       : item.risk_level === 'SUSPICIOUS'

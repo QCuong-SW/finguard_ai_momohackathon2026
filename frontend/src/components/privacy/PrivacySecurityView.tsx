@@ -10,6 +10,8 @@ import {
   ClipboardList,
   SlidersHorizontal,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import {
   SENSITIVE_FIELD_GROUPS,
@@ -39,6 +41,7 @@ export function PrivacySecurityView({
 
   const [shareAnonScam, setShareAnonScam] = useState(true);
   const [privateDocMode, setPrivateDocMode] = useState(true);
+  const [showGranular, setShowGranular] = useState(false);
   const [confirmWipe, setConfirmWipe] = useState(false);
 
   return (
@@ -184,18 +187,22 @@ export function PrivacySecurityView({
         </section>
       </div>
 
-      {/* Granular Per-Item Visibility Controls */}
-      <section className="rounded-2xl bg-finguard-paper border border-finguard-border p-5 space-y-4">
+      {/* Collapsible Granular Per-Item Visibility Controls */}
+      <section className="rounded-2xl bg-finguard-paper border border-finguard-border p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2 text-sm font-semibold text-finguard-ink">
-              <SlidersHorizontal className="w-4 h-4 text-finguard-plum" />
-              <span>Tùy chọn ẩn / hiện từng mục thông tin</span>
-            </div>
-            <p className="text-xs text-finguard-muted mt-0.5">
-              Bật để che riêng từng loại số liệu (hiển thị dạng ••••), hoặc bấm trực tiếp biểu tượng mắt cạnh từng số ở các màn hình khác.
-            </p>
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowGranular((v) => !v)}
+            className="flex items-center gap-2 text-left text-sm font-semibold text-finguard-ink hover:text-finguard-plum transition-colors"
+          >
+            <SlidersHorizontal className="w-4 h-4 text-finguard-plum" />
+            <span>Tùy chỉnh ẩn / hiện từng mục ({SENSITIVE_FIELD_GROUPS.length})</span>
+            {showGranular ? (
+              <ChevronUp className="w-4 h-4 text-finguard-muted" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-finguard-muted" />
+            )}
+          </button>
 
           <div className="flex items-center gap-2">
             <button
@@ -217,54 +224,56 @@ export function PrivacySecurityView({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {SENSITIVE_FIELD_GROUPS.map((field) => {
-            const masked = isFieldMasked(field.id, field.defaultMasked);
-            return (
-              <div
-                key={field.id}
-                className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-finguard-border bg-finguard-canvas/60"
-              >
-                <div className="min-w-0">
-                  <div className="text-sm font-medium text-finguard-ink">
-                    {field.label}
+        {showGranular && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+            {SENSITIVE_FIELD_GROUPS.map((field) => {
+              const masked = isFieldMasked(field.id, field.defaultMasked);
+              return (
+                <div
+                  key={field.id}
+                  className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-finguard-border bg-finguard-canvas/60"
+                >
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium text-finguard-ink">
+                      {field.label}
+                    </div>
+                    <p className="text-xs text-finguard-muted mt-0.5 leading-snug">
+                      {field.description}
+                    </p>
                   </div>
-                  <p className="text-xs text-finguard-muted mt-0.5 leading-snug">
-                    {field.description}
-                  </p>
-                </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <span
-                    className={`text-[11px] font-semibold ${
-                      masked ? 'text-finguard-plum' : 'text-finguard-safe'
-                    }`}
-                  >
-                    {masked ? 'Đang ẩn' : 'Đang hiện'}
-                  </span>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={masked}
-                    aria-label={`Ẩn hoặc hiện ${field.label}`}
-                    onClick={() =>
-                      toggleField(field.id, field.defaultMasked, field.label)
-                    }
-                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
-                      masked ? 'bg-finguard-plum' : 'bg-finguard-border'
-                    }`}
-                  >
+                  <div className="flex items-center gap-2 shrink-0">
                     <span
-                      className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                        masked ? 'translate-x-6' : 'translate-x-1'
+                      className={`text-[11px] font-semibold ${
+                        masked ? 'text-finguard-plum' : 'text-finguard-safe'
                       }`}
-                    />
-                  </button>
+                    >
+                      {masked ? 'Đang ẩn' : 'Đang hiện'}
+                    </span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={masked}
+                      aria-label={`Ẩn hoặc hiện ${field.label}`}
+                      onClick={() =>
+                        toggleField(field.id, field.defaultMasked, field.label)
+                      }
+                      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                        masked ? 'bg-finguard-plum' : 'bg-finguard-border'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                          masked ? 'translate-x-6' : 'translate-x-1'
+                        }`}
+                      />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       {/* Recent Security Activity */}

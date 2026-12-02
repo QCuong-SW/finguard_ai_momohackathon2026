@@ -37,18 +37,18 @@ export function DocumentViewer({ document }: DocumentViewerProps) {
   const RatingIcon = ratingMeta.Icon;
 
   return (
-    <div className="rounded-2xl bg-finguard-paper border border-finguard-border p-5 space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-finguard-border">
-        <div className="flex items-start gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-finguard-plumWash text-finguard-plum flex items-center justify-center shrink-0">
-            <FileText className="w-5 h-5" />
+    <div className="rounded-2xl bg-finguard-paper border border-finguard-border p-4 sm:p-5 space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-finguard-plumWash text-finguard-plum flex items-center justify-center shrink-0">
+            <FileText className="w-4 h-4" />
           </div>
           <div className="min-w-0">
-            <h2 className="text-base font-bold text-finguard-ink break-words">
+            <h2 className="text-sm sm:text-base font-bold text-finguard-ink break-words">
               {document.document_name}
             </h2>
-            <div className="text-xs text-finguard-muted mt-0.5">
-              {DOC_TYPE_LABELS[document.doc_type]} (Mã: {document.document_id})
+            <div className="text-xs text-finguard-muted">
+              {DOC_TYPE_LABELS[document.doc_type]}
             </div>
           </div>
         </div>
@@ -61,14 +61,9 @@ export function DocumentViewer({ document }: DocumentViewerProps) {
         </span>
       </div>
 
-      <div>
-        <h3 className="text-xs font-semibold text-finguard-muted mb-1.5">
-          Tóm tắt nội dung cốt lõi
-        </h3>
-        <p className="text-sm text-finguard-ink leading-relaxed max-w-3xl">
-          {document.summary}
-        </p>
-      </div>
+      <p className="text-xs sm:text-sm text-finguard-ink leading-relaxed max-w-4xl">
+        {document.summary}
+      </p>
     </div>
   );
 }

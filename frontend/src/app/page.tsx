@@ -314,6 +314,7 @@ export default function FinGuardApp() {
             financeData={financeData}
             persona={persona}
             onNavigate={handleNavigate}
+            onQuickScanComplete={handleScanComplete}
             onVerifySafe={handleVerifySafe}
             onReportFraud={handleReportFraud}
             onFreezeCard={handleFreezeCard}

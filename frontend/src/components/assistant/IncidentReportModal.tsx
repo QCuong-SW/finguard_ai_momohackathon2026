@@ -88,67 +88,40 @@ export function IncidentReportModal({
 
   return (
     <div className="space-y-5">
-      {/* Contextual Dual-Signal Builder Bar */}
-      <div className="no-print rounded-2xl bg-finguard-paper border border-finguard-border p-5 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-bold text-finguard-ink flex items-center gap-2">
-              <FileCheck2 className="w-5 h-5 text-finguard-plum" />
-              <span>Đóng gói hồ sơ trình báo sự cố tự động</span>
-            </h2>
-            <p className="text-xs text-finguard-muted mt-1 max-w-2xl">
-              Tổng hợp lịch sử tin nhắn lừa đảo, URL giả mạo và các giao dịch bị trừ tiền trái phép thành một bộ hồ sơ mạch lạc gửi ngân hàng hoặc cơ quan công an.
-            </p>
-          </div>
+      {/* Streamlined 1-Click Report Builder Bar */}
+      <div className="no-print rounded-2xl bg-finguard-paper border border-finguard-border p-4 sm:p-5 space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base sm:text-lg font-bold text-finguard-ink flex items-center gap-2">
+            <FileCheck2 className="w-5 h-5 text-finguard-plum" />
+            <span>Tạo đơn trình báo sự cố nhanh</span>
+          </h2>
           {hasDualSignal && (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-finguard-alertWash text-finguard-alert border border-finguard-alert/25 text-xs font-semibold">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-finguard-alertWash text-finguard-alert border border-finguard-alert/25 text-xs font-semibold">
               <ShieldAlert className="w-3.5 h-3.5" />
-              Cảnh báo liên hoàn: Tin nhắn lừa đảo & giao dịch lạ
+              Đã nối tự động tin nhắn lừa đảo & giao dịch lạ
             </span>
           )}
         </div>
 
-        {/* Attached Signals Preview */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-          <div className="rounded-xl bg-finguard-canvas border border-finguard-border p-3">
-            <div className="font-semibold text-finguard-ink">
-              Bằng chứng quét lừa đảo đính kèm
-            </div>
-            <p className="text-finguard-muted mt-1">
-              {linkedScan
-                ? `${linkedScan.scan_id}: ${linkedScan.summary}`
-                : 'Sẽ sử dụng bằng chứng tin nhắn SMS Brandname giả mạo gần nhất.'}
-            </p>
-          </div>
-          <div className="rounded-xl bg-finguard-canvas border border-finguard-border p-3">
-            <div className="font-semibold text-finguard-ink">
-              Giao dịch bất thường liên quan
-            </div>
-            <div className="text-finguard-muted mt-1 flex flex-wrap items-center gap-1 tabular-nums">
-              {flaggedTransactions.length > 0 ? (
-                <>
-                  <span>{flaggedTransactions.length} giao dịch nghi vấn (</span>
-                  <SensitiveValue
-                    fieldId="incident_flagged_loss"
-                    value={formatVnd(suggestedLoss)}
-                    label="tổng tiền giao dịch nghi vấn"
-                    compact
-                  />
-                  <span>)</span>
-                </>
-              ) : (
-                <span>2 giao dịch chuyển khoản trái phép (8.500.000 đ)</span>
-              )}
-            </div>
-          </div>
+        <div className="flex flex-wrap items-center gap-2 text-xs text-finguard-muted">
+          <span className="px-2.5 py-1 rounded-lg bg-finguard-canvas border border-finguard-border text-finguard-ink">
+            {linkedScan
+              ? '1 bằng chứng quét lừa đảo'
+              : 'Bằng chứng tin nhắn gần nhất'}
+          </span>
+          <span className="px-2.5 py-1 rounded-lg bg-finguard-canvas border border-finguard-border text-finguard-ink tabular-nums">
+            {flaggedTransactions.length > 0
+              ? `${flaggedTransactions.length} giao dịch lạ (${formatVnd(suggestedLoss)})`
+              : '2 giao dịch nghi vấn (8.500.000 đ)'}
+          </span>
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-3">
+        <div className="flex flex-col sm:flex-row gap-2.5">
           <input
             type="text"
             value={customSummary}
             onChange={(e) => setCustomSummary(e.target.value)}
-            placeholder="Bổ sung tóm tắt diễn biến nếu cần (để trống để AI tự động soạn)..."
+            placeholder="Ghi chú thêm nếu muốn (để trống để tự động soạn đơn)..."
             className="flex-1 rounded-lg border border-finguard-border bg-finguard-canvas px-3.5 py-2 text-xs text-finguard-ink focus:outline-none focus:bg-finguard-paper focus:border-finguard-plum"
           />
           <button
@@ -157,7 +130,7 @@ export function IncidentReportModal({
             disabled={generating}
             className="px-4 py-2 rounded-lg bg-finguard-plum hover:bg-finguard-plumHover text-white text-xs font-semibold transition-colors disabled:opacity-60 shrink-0"
           >
-            {generating ? 'Đang tổng hợp dòng thời gian...' : 'Tạo bộ hồ sơ trình báo'}
+            {generating ? 'Đang tạo đơn...' : 'Tạo đơn trình báo ngay'}
           </button>
         </div>
       </div>

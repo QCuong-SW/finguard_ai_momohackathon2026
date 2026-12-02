@@ -245,7 +245,37 @@ export function FinanceRadarView({
         </div>
       </div>
 
-      {/* Asymmetric Burn Rate + Category Allocation */}
+      {/* Priority First: Urgent Anomaly Alerts Right Under KPI Strip */}
+      {anomalies.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-base sm:text-lg font-bold text-finguard-ink">
+                Giao dịch bất thường cần kiểm tra
+              </h2>
+              <p className="text-xs text-finguard-muted mt-0.5">
+                {activeAnomalyCount > 0
+                  ? `${activeAnomalyCount} giao dịch cần bạn xác nhận chính chủ hoặc báo lừa đảo ngay.`
+                  : 'Tất cả giao dịch bất thường đã được xác nhận an toàn.'}
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            {anomalies.map((tx) => (
+              <AnomalyCard
+                key={tx.id}
+                transaction={tx}
+                onVerifySafe={onVerifySafe}
+                onReportFraud={onReportFraud}
+                onFreezeCard={(t) => onFreezeCard(t)}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Burn Rate + Category Allocation */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-7 min-w-0">
           <BurnRateBar
@@ -258,34 +288,6 @@ export function FinanceRadarView({
           <TransactionChart persona={persona} />
         </div>
       </div>
-
-      {/* Anomaly Detection Radar */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-lg font-bold text-finguard-ink">
-              Giao dịch bất thường cần kiểm tra
-            </h2>
-            <p className="text-xs text-finguard-muted mt-0.5">
-              {activeAnomalyCount > 0
-                ? `${activeAnomalyCount} giao dịch cần bạn xác minh chính chủ hoặc khóa khẩn cấp.`
-                : 'Tất cả giao dịch bất thường đã được xác minh.'}
-            </p>
-          </div>
-        </div>
-
-        <div className="space-y-3">
-          {anomalies.map((tx) => (
-            <AnomalyCard
-              key={tx.id}
-              transaction={tx}
-              onVerifySafe={onVerifySafe}
-              onReportFraud={onReportFraud}
-              onFreezeCard={(t) => onFreezeCard(t)}
-            />
-          ))}
-        </div>
-      </section>
 
       {/* Full Ledger Table */}
       <section className="rounded-2xl bg-finguard-paper border border-finguard-border overflow-hidden">

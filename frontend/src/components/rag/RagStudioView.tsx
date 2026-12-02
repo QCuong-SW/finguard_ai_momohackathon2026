@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useRef } from 'react';
-import { UploadCloud, BookMarked, FileCheck2 } from 'lucide-react';
+import { UploadCloud, FileCheck2 } from 'lucide-react';
 import { apiService } from '@/services/api';
 import { DocumentViewer } from './DocumentViewer';
 import { TrapAlertList } from './TrapAlertList';
@@ -19,7 +19,6 @@ export function RagStudioView({
 }: RagStudioViewProps) {
   const library = apiService.getKnowledgeLibrary();
   const [analyzing, setAnalyzing] = useState(false);
-  const [isDragging, setIsDragging] = useState(false);
   const [queuedQuestion, setQueuedQuestion] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -35,128 +34,74 @@ export function RagStudioView({
     }
   };
 
-  const handleFileInput = (file: File) => {
-    handleAnalyzeFile(file.name);
-  };
-
   const handleAskAboutTrap = (trap: HiddenTrap) => {
     setQueuedQuestion(
-      `Giải thích rõ rủi ro của mục "${trap.category}" và tôi nên thương lượng hoặc yêu cầu sửa điều khoản này thế nào?`
+      `Điều khoản "${trap.category}" có rủi ro gì và tôi nên yêu cầu sửa ra sao trước khi ký?`
     );
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-finguard-ink tracking-tight">
-          Kiểm tra hợp đồng & phát hiện điều khoản bất lợi
-        </h1>
-        <p className="text-sm text-finguard-muted mt-1 max-w-2xl">
-          Tải lên hợp đồng vay, điều khoản mở thẻ tín dụng hoặc chọn tài liệu mẫu để nhanh chóng phát hiện các bẫy chữ nhỏ và hỏi đáp trực tiếp.
-        </p>
-      </div>
-
-      {/* Upload + Knowledge Library Shelf */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Upload Dropzone */}
-        <div className="lg:col-span-5">
-          <div
-            onDragOver={(e) => {
-              e.preventDefault();
-              setIsDragging(true);
-            }}
-            onDragLeave={() => setIsDragging(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setIsDragging(false);
-              const file = e.dataTransfer.files?.[0];
-              if (file) handleFileInput(file);
-            }}
-            onClick={() => fileRef.current?.click()}
-            className={`h-full cursor-pointer rounded-2xl border-2 border-dashed p-5 flex flex-col items-center justify-center text-center transition-colors ${
-              isDragging
-                ? 'border-finguard-plum bg-finguard-plumWash/50'
-                : 'border-finguard-border bg-finguard-paper hover:border-finguard-plum/50'
-            }`}
-          >
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".pdf,.doc,.docx,.txt,image/*"
-              className="hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) handleFileInput(f);
-              }}
-            />
-            <div className="w-11 h-11 rounded-xl bg-finguard-plumWash text-finguard-plum flex items-center justify-center mb-3">
-              <UploadCloud className="w-5 h-5" />
-            </div>
-            <div className="text-sm font-semibold text-finguard-ink">
-              {analyzing
-                ? 'Đang rà soát các điều khoản và phí ẩn...'
-                : 'Tải lên hợp đồng PDF, Word hoặc ảnh chụp'}
-            </div>
-            <p className="text-xs text-finguard-muted mt-1.5 max-w-xs leading-relaxed">
-              Tài liệu của bạn chỉ được đọc trong phiên này, đảm bảo riêng tư và không chia sẻ ra bên ngoài.
-            </p>
-          </div>
+    <div className="space-y-5">
+      {/* Compact Header + 1-Click Upload */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-bold text-finguard-ink tracking-tight">
+            Kiểm tra hợp đồng & bẫy chữ nhỏ
+          </h1>
+          <p className="text-xs sm:text-sm text-finguard-muted mt-0.5">
+            Chọn tài liệu mẫu hoặc tải hợp đồng của bạn lên để rà soát điều khoản bất lợi và hỏi đáp ngay.
+          </p>
         </div>
 
-        {/* Built-in Knowledge Library */}
-        <div className="lg:col-span-7 rounded-2xl bg-finguard-paper border border-finguard-border p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-sm font-semibold text-finguard-ink">
-              <BookMarked className="w-4 h-4 text-finguard-plum" />
-              <span>Thư viện tài liệu mẫu & quy định an toàn</span>
-            </div>
-            <span className="text-xs text-finguard-muted">
-              Chọn để mở phân tích ngay
-            </span>
-          </div>
-
-          <div className="space-y-2">
-            {library.map((item) => {
-              const isSelected =
-                selectedDoc.document_id === item.sample_result.document_id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleAnalyzeFile(item.id)}
-                  className={`w-full text-left p-3 rounded-xl border transition-colors flex items-start justify-between gap-3 ${
-                    isSelected
-                      ? 'border-finguard-plum bg-finguard-plumWash/40'
-                      : 'border-finguard-border bg-finguard-canvas/60 hover:bg-finguard-canvas'
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold text-finguard-ink truncate">
-                        {item.title}
-                      </span>
-                    </div>
-                    <p className="text-xs text-finguard-muted mt-0.5 line-clamp-1">
-                      {item.summary}
-                    </p>
-                    <div className="text-[11px] text-finguard-muted mt-1">
-                      {item.category} ({item.source})
-                    </div>
-                  </div>
-                  {isSelected && (
-                    <FileCheck2 className="w-4 h-4 text-finguard-plum shrink-0 mt-0.5" />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".pdf,.doc,.docx,.txt,image/*"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) void handleAnalyzeFile(f.name);
+          }}
+        />
+        <button
+          type="button"
+          onClick={() => fileRef.current?.click()}
+          disabled={analyzing}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-finguard-plum hover:bg-finguard-plumHover text-white text-xs font-semibold transition-colors disabled:opacity-60 self-start sm:self-auto shrink-0"
+        >
+          <UploadCloud className="w-4 h-4" />
+          <span>{analyzing ? 'Đang rà soát...' : 'Tải hợp đồng lên (PDF/Ảnh)'}</span>
+        </button>
       </div>
 
-      {/* Analyzed Document Workspace */}
+      {/* 1-Click Document Switcher Strip */}
+      <div className="flex flex-wrap items-center gap-2">
+        {library.map((item) => {
+          const isSelected =
+            selectedDoc.document_id === item.sample_result.document_id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              disabled={analyzing}
+              onClick={() => void handleAnalyzeFile(item.id)}
+              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-medium transition-colors ${
+                isSelected
+                  ? 'border-finguard-plum bg-finguard-plumWash text-finguard-plum font-semibold'
+                  : 'border-finguard-border bg-finguard-paper text-finguard-ink hover:bg-finguard-canvas'
+              }`}
+            >
+              {isSelected && <FileCheck2 className="w-3.5 h-3.5 shrink-0" />}
+              <span>{item.title}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Compact Summary Strip */}
       <DocumentViewer document={selectedDoc} />
 
+      {/* Main Eye-Level Workspace: Hidden Traps (Left) + Instant Q&A (Right) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-6">
           <TrapAlertList

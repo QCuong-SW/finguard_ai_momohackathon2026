@@ -97,11 +97,11 @@ export function HighlightedText({
       <div className="rounded-xl border border-finguard-border bg-finguard-canvas p-4">
         <div className="flex items-center justify-between mb-2">
           <span className="text-xs font-medium text-finguard-muted">
-            Bản trích xuất nội dung đã đánh dấu bằng chứng thao túng (XAI)
+            Nội dung đã đánh dấu dấu hiệu bất thường
           </span>
           {tactics.length > 0 && (
             <span className="text-xs font-medium text-finguard-alert">
-              {tactics.length} cụm từ rủi ro
+              {tactics.length} dấu hiệu rủi ro
             </span>
           )}
         </div>
@@ -134,7 +134,7 @@ export function HighlightedText({
         <div className="space-y-2.5">
           <div className="flex items-center gap-2 text-sm font-semibold text-finguard-ink">
             <Brain className="w-4 h-4 text-finguard-plum" />
-            <span>Giải mã kịch bản thao túng tâm lý</span>
+            <span>Vì sao tin nhắn này đáng ngờ?</span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {tactics.map((item, idx) => {
