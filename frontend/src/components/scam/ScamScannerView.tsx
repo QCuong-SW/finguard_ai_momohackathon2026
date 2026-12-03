@@ -16,6 +16,7 @@ import {
   AlertTriangle,
   ArrowRight,
   Ban,
+  ChevronDown,
 } from 'lucide-react';
 import { apiService } from '@/services/api';
 import { formatVnd, sanitizePiiPreview } from '@/lib/format';
@@ -75,7 +76,47 @@ export function ScamScannerView({
   const [advisorVerdict, setAdvisorVerdict] =
     useState<AdvisorDecisionResult | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [detailsExpanded, setDetailsExpanded] = useState(false);
+  const manualPinnedRef = useRef(false);
+  const detailsRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Reset to compact indicator whenever a brand-new scan finishes
+  useEffect(() => {
+    if (latestScan?.scan_id) {
+      setDetailsExpanded(false);
+      manualPinnedRef.current = false;
+    }
+  }, [latestScan?.scan_id]);
+
+  // Progressive scroll-reveal when scrolling down; tuck back cleanly when scrolled back up to top
+  useEffect(() => {
+    if (!latestScan || isScanning) return;
+
+    const onWheel = (e: WheelEvent) => {
+      if (e.deltaY > 18 && !detailsExpanded) {
+        setDetailsExpanded(true);
+      } else if (e.deltaY < -24 && window.scrollY <= 12 && detailsExpanded) {
+        manualPinnedRef.current = false;
+        setDetailsExpanded(false);
+      }
+    };
+
+    const onScroll = () => {
+      if (window.scrollY > 70 && !detailsExpanded) {
+        setDetailsExpanded(true);
+      } else if (window.scrollY <= 10 && detailsExpanded && !manualPinnedRef.current) {
+        setDetailsExpanded(false);
+      }
+    };
+
+    window.addEventListener('wheel', onWheel, { passive: true });
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('wheel', onWheel);
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, [latestScan, isScanning, detailsExpanded]);
 
   const piiCheck = sanitizePiiPreview(inputText);
 
@@ -610,50 +651,86 @@ export function ScamScannerView({
         />
       )}
 
-      {/* Dual-Layer Verdict Result */}
+      {/* Dual-Layer Verdict Result: Compact Status Bar + Smooth Click/Scroll Reveal */}
       {!isScanning && latestScan && (
-        <section className="animate-fade-slide-up space-y-4">
-          {/* Action Gate Banner — Closes the Flow! */}
+        <section className="animate-fade-slide-up">
+          {/* Compact Status Trigger Bar (Always visible right below form) */}
           <div
-            className={`rounded-2xl border p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 ${
+            onClick={() => {
+              const next = !detailsExpanded;
+              manualPinnedRef.current = next;
+              setDetailsExpanded(next);
+              if (next) {
+                setTimeout(() => {
+                  detailsRef.current?.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'nearest',
+                  });
+                }, 120);
+              }
+            }}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                const next = !detailsExpanded;
+                manualPinnedRef.current = next;
+                setDetailsExpanded(next);
+              }
+            }}
+            className={`cursor-pointer select-none rounded-2xl border px-4 py-3.5 sm:px-5 flex flex-wrap items-center justify-between gap-3 transition-all duration-200 ${
               isScamBlocked
-                ? 'bg-finguard-alertWash border-finguard-alert/35'
-                : 'bg-finguard-safeWash border-finguard-safe/30'
+                ? 'bg-finguard-alertWash border-finguard-alert/40 hover:border-finguard-alert'
+                : 'bg-finguard-safeWash border-finguard-safe/35 hover:border-finguard-safe'
             }`}
           >
-            <div className="flex items-start gap-3">
+            <div className="flex items-center gap-3 min-w-0">
               {isScamBlocked ? (
-                <Ban className="w-6 h-6 text-finguard-alert shrink-0 mt-0.5" />
+                <span className="relative flex h-9 w-9 items-center justify-center rounded-full bg-finguard-alert/15 text-finguard-alert shrink-0">
+                  <span className="absolute inline-flex h-full w-full rounded-full bg-finguard-alert/30 animate-ping" />
+                  <AlertTriangle className="relative w-5 h-5 animate-pulse" />
+                </span>
               ) : (
-                <CheckCircle2 className="w-6 h-6 text-finguard-safe shrink-0 mt-0.5" />
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-finguard-safe/15 text-finguard-safe shrink-0">
+                  <CheckCircle2 className="w-5 h-5" />
+                </span>
               )}
-              <div className="space-y-1">
-                <h2
-                  className={`text-sm sm:text-base font-bold ${
-                    isScamBlocked ? 'text-finguard-alert' : 'text-finguard-safe'
-                  }`}
-                >
-                  {isScamBlocked
-                    ? 'Đề nghị CHẶN giao dịch — Phát hiện dấu hiệu lừa đảo'
-                    : transferDone
-                    ? 'Đã xác nhận chuyển tiền & ghi nhận vào ví'
-                    : 'An toàn — Không phát hiện dấu hiệu lừa đảo'}
-                </h2>
-                <p className="text-xs text-finguard-ink leading-relaxed">
-                  {latestScan.summary}
+
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`text-sm font-bold ${
+                      isScamBlocked ? 'text-finguard-alert' : 'text-finguard-safe'
+                    }`}
+                  >
+                    {isScamBlocked
+                      ? `Phát hiện dấu hiệu khả nghi (${latestScan.risk_score}/100)`
+                      : transferDone
+                      ? 'Đã xác nhận chuyển tiền & ghi nhận vào ví'
+                      : `An toàn — Không có dấu hiệu lừa đảo (${latestScan.risk_score}/100)`}
+                  </span>
+                </div>
+                <p className="text-xs text-finguard-muted mt-0.5">
+                  {detailsExpanded
+                    ? 'Bấm để thu gọn hoặc cuộn lên trên'
+                    : 'Bấm vào đây hoặc cuộn xuống để xem chi tiết phân tích'}
                 </p>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2 shrink-0">
               {isScamBlocked ? (
                 <button
                   type="button"
-                  onClick={() => onCreateIncidentFromScan(latestScan)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-finguard-alert hover:bg-finguard-alert/90 text-white text-xs font-semibold transition-colors"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onCreateIncidentFromScan(latestScan);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-finguard-alert hover:bg-finguard-alert/90 text-white text-xs font-semibold transition-colors"
                 >
-                  <FileWarning className="w-4 h-4" />
-                  <span>Chặn &amp; Lập đơn trình báo ngay</span>
+                  <FileWarning className="w-3.5 h-3.5" />
+                  <span>Chặn &amp; Lập đơn</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               ) : (
@@ -662,10 +739,13 @@ export function ScamScannerView({
                   <button
                     type="button"
                     disabled={confirmingTx}
-                    onClick={() => void handleExecuteTransfer()}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-finguard-safe hover:bg-finguard-safe/90 text-white text-xs font-semibold transition-colors disabled:opacity-60"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void handleExecuteTransfer();
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-finguard-safe hover:bg-finguard-safe/90 text-white text-xs font-semibold transition-colors disabled:opacity-60"
                   >
-                    <CheckCircle2 className="w-4 h-4" />
+                    <CheckCircle2 className="w-3.5 h-3.5" />
                     <span>
                       {confirmingTx
                         ? 'Đang ghi nhận...'
@@ -674,11 +754,50 @@ export function ScamScannerView({
                   </button>
                 )
               )}
+
+              <span
+                className={`inline-flex items-center justify-center w-8 h-8 rounded-full border transition-transform duration-300 ${
+                  isScamBlocked
+                    ? 'border-finguard-alert/30 text-finguard-alert bg-white/60'
+                    : 'border-finguard-safe/30 text-finguard-safe bg-white/60'
+                } ${detailsExpanded ? 'rotate-180' : 'rotate-0'}`}
+              >
+                <ChevronDown className="w-4 h-4" />
+              </span>
             </div>
           </div>
 
-          {/* 2-Column Detailed Breakdown: Scam Shield (Left) + Wallet & Budget Impact (Right) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Smooth Collapsible / Scroll-Reveal Detailed Breakdown */}
+          <div
+            ref={detailsRef}
+            className={`grid transition-[grid-template-rows,opacity,transform] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+              detailsExpanded
+                ? 'grid-rows-[1fr] opacity-100 translate-y-0'
+                : 'grid-rows-[0fr] opacity-0 -translate-y-2 pointer-events-none'
+            }`}
+          >
+            <div className="overflow-hidden">
+              <div className="pt-4 space-y-4">
+                {/* Summary Banner */}
+                <div
+                  className={`rounded-2xl border p-4 sm:p-5 flex items-start gap-3 ${
+                    isScamBlocked
+                      ? 'bg-finguard-alertWash/60 border-finguard-alert/30'
+                      : 'bg-finguard-safeWash/60 border-finguard-safe/25'
+                  }`}
+                >
+                  {isScamBlocked ? (
+                    <Ban className="w-5 h-5 text-finguard-alert shrink-0 mt-0.5" />
+                  ) : (
+                    <CheckCircle2 className="w-5 h-5 text-finguard-safe shrink-0 mt-0.5" />
+                  )}
+                  <p className="text-xs sm:text-sm text-finguard-ink leading-relaxed">
+                    {latestScan.summary}
+                  </p>
+                </div>
+
+                {/* 2-Column Detailed Breakdown: Scam Shield (Left) + Wallet & Budget Impact (Right) */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             {/* Layer 1: Scam Intelligence */}
             <div className="lg:col-span-7 rounded-2xl bg-finguard-paper border border-finguard-border p-5 space-y-5">
               <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5">
@@ -827,6 +946,9 @@ export function ScamScannerView({
                   </div>
                 </div>
               )}
+            </div>
+          </div>
+              </div>
             </div>
           </div>
         </section>
