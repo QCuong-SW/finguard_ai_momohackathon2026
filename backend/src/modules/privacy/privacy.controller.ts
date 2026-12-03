@@ -1,47 +1,43 @@
-import { Controller, Delete, Get, Post, Body, Req } from '@nestjs/common';
-import { ApiTags, ApiOperation } from '@nestjs/swagger';
+import { Controller, Delete, Get, Post, Body, Query, Req } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags, ApiOperation } from '@nestjs/swagger';
 import { Request } from 'express';
-import { MemoryStoreService } from '../../common/storage/memory-store.service';
-import { maskIpAddress, maskPiiText } from '../../common/utils/pii-sanitizer.util';
+import { PrivacyService } from './privacy.service';
+import { maskIpAddress } from '../../common/utils/pii-sanitizer.util';
 import { TestPiiDto } from './dto/privacy.dto';
+import { CurrentUser } from '../../common/auth/current-user.decorator';
+import { JwtPayload } from '../../common/auth/auth.types';
 
 @ApiTags('Privacy & Security')
+@ApiBearerAuth()
 @Controller('privacy')
 export class PrivacyController {
-  constructor(private readonly memoryStore: MemoryStoreService) {}
+  constructor(private readonly privacyService: PrivacyService) {}
 
   @Get('audit-logs')
-  @ApiOperation({ summary: 'Lấy nhật ký kiểm toán bảo mật & PII Masking (Audit Logs)' })
-  getAuditLogs() {
-    return this.memoryStore.auditLogs;
+  @ApiOperation({ summary: 'Lấy nhật ký kiểm toán bảo mật & PII Masking của tài khoản hiện tại' })
+  getAuditLogs(
+    @CurrentUser() user: JwtPayload,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.privacyService.getAuditLogs(
+      user.sub,
+      page ? Number(page) : 1,
+      limit ? Number(limit) : 25,
+    );
   }
 
   @Post('test-pii')
   @ApiOperation({ summary: 'Kiểm thử trực tiếp bộ lọc che thông tin nhạy cảm (PII Sanitizer)' })
-  testPii(@Body() body: TestPiiDto, @Req() req: Request) {
-    const result = maskPiiText(body.text);
-    if (result.maskedCount > 0) {
-      this.memoryStore.addAuditLog(
-        'PII_MASK',
-        `Kiểm thử PII Sanitizer: đã che ${result.maskedCount} trường (${result.maskedTypes.join(', ')})`,
-        maskIpAddress(req.ip),
-      );
-    }
-    return {
-      masked_text: result.maskedText,
-      masked_count: result.maskedCount,
-      masked_types: result.maskedTypes,
-    };
+  testPii(@CurrentUser() user: JwtPayload, @Body() body: TestPiiDto, @Req() req: Request) {
+    return this.privacyService.testPii(user.sub, body.text, maskIpAddress(req.ip));
   }
 
   @Delete('my-data')
-  @ApiOperation({ summary: 'Xóa toàn bộ dữ liệu cá nhân theo quyền riêng tư (Nghị định 13/2023/NĐ-CP)' })
-  deleteMyData() {
-    const summary = this.memoryStore.clearUserData();
-    return {
-      status: 'DELETED',
-      message: 'Đã xóa toàn bộ lịch sử quét, tài liệu phân tích và hồ sơ sự cố khỏi hệ thống.',
-      ...summary,
-    };
+  @ApiOperation({
+    summary: 'Xóa toàn bộ dữ liệu cá nhân của tài khoản đang đăng nhập (Luật BVDLCN 91/2025/QH15)',
+  })
+  deleteMyData(@CurrentUser() user: JwtPayload, @Req() req: Request) {
+    return this.privacyService.deleteMyData(user.sub, maskIpAddress(req.ip));
   }
 }

@@ -31,6 +31,9 @@ export class Transaction {
   @Column({ type: 'text', nullable: true })
   anomaly_reason: string;
 
+  @Column({ default: 'VERIFIED' })
+  status: string; // PENDING_REVIEW, VERIFIED, REPORTED
+
   @CreateDateColumn({ type: 'timestamp with time zone' })
   transaction_time: Date;
 }

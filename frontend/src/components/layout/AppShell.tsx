@@ -21,6 +21,7 @@ interface AppShellProps {
   onTabChange: (tab: ActiveTab) => void;
   anomalyCount: number;
   persona: UserPersona;
+  onOpenAuth?: () => void;
   children: React.ReactNode;
 }
 
@@ -80,6 +81,7 @@ export function AppShell({
   onTabChange,
   anomalyCount,
   persona,
+  onOpenAuth,
   children,
 }: AppShellProps) {
   const { globalMask, hasCustomOverrides, setAllMasked } = useSensitiveFields();
@@ -157,12 +159,17 @@ export function AppShell({
 
         {/* Persona & Shield Summary Footer */}
         <div className="p-4 border-t border-finguard-border">
-          <div className="p-3 rounded-xl bg-finguard-canvas border border-finguard-border">
+          <button
+            type="button"
+            onClick={onOpenAuth}
+            className="w-full text-left p-3 rounded-xl bg-finguard-canvas hover:bg-finguard-plumWash/40 border border-finguard-border transition-colors"
+            title="Chuyển tài khoản hoặc đăng nhập"
+          >
             <div className="flex items-center justify-between">
               <span className="text-xs text-finguard-muted">Tài khoản của bạn</span>
               <span className="inline-flex items-center gap-1 text-xs font-medium text-finguard-safe">
                 <span className="w-1.5 h-1.5 rounded-full bg-finguard-safe" />
-                Đang bảo vệ
+                Đổi / Đăng nhập
               </span>
             </div>
             <div className="text-sm font-semibold text-finguard-ink mt-1">
@@ -171,7 +178,7 @@ export function AppShell({
             <div className="text-xs text-finguard-muted mt-0.5">
               Phong cách: {persona.risk_label}
             </div>
-          </div>
+          </button>
         </div>
       </aside>
 

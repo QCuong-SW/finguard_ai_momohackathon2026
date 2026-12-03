@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import axios from 'axios';
 import { ConfigService } from '@nestjs/config';
 
@@ -12,16 +12,37 @@ export interface NormalizedCitation {
 export class AiBridgeService {
   private readonly logger = new Logger(AiBridgeService.name);
   private readonly aiUrl: string;
+  private readonly internalApiKey: string;
+  private readonly allowMockFallback: boolean;
 
   constructor(private configService: ConfigService) {
     this.aiUrl = this.configService.get<string>('AI_ENGINE_URL', 'http://localhost:8000');
+    this.internalApiKey = (this.configService.get<string>('INTERNAL_API_KEY') || '').trim();
+    const isProd = this.configService.get<string>('NODE_ENV') === 'production';
+    const explicitMock = this.configService.get<string>('ALLOW_MOCK_FALLBACK');
+    this.allowMockFallback =
+      explicitMock !== undefined ? explicitMock === 'true' : !isProd;
+  }
+
+  private internalHeaders(): Record<string, string> {
+    return this.internalApiKey ? { 'X-Internal-Api-Key': this.internalApiKey } : {};
+  }
+
+  private assertFallbackAllowed(feature: string, errorMessage: string): void {
+    this.logger.warn(`AI Engine (${feature}) unavailable: ${errorMessage}`);
+    if (!this.allowMockFallback) {
+      throw new ServiceUnavailableException(
+        'Hệ thống phân tích AI đang tạm thời quá tải hoặc bảo trì. Vui lòng thử lại sau ít phút.',
+      );
+    }
   }
 
   // 1. Gửi sang AI Scam Pipeline (/api/v1/ai/scam/analyze)
   async analyzeScam(payload: { type: string; content: string; context?: string }) {
     try {
       const response = await axios.post(`${this.aiUrl}/api/v1/ai/scam/analyze`, payload, {
-        timeout: 15000,
+        timeout: 25000,
+        headers: this.internalHeaders(),
       });
       const data = response.data;
       return {
@@ -36,12 +57,12 @@ export class AiBridgeService {
           : null,
       };
     } catch (error: any) {
-      this.logger.warn(`AI Engine Scam Service offline, falling back to local heuristic: ${error.message}`);
+      this.assertFallbackAllowed('scam/analyze', error.message);
       return this.getMockScamResult(payload.type, payload.content);
     }
   }
 
-  // 1b. Gửi ảnh chụp màn hình sang AI Vision Pipeline (/api/v1/ai/scam/analyze-image)
+  // 1b. Gửi ảnh chụp màn hình / tệp đính kèm sang AI Vision Pipeline (/api/v1/ai/scam/analyze-file)
   async analyzeScamImage(
     buffer: Buffer,
     filename: string,
@@ -60,6 +81,7 @@ export class AiBridgeService {
 
       const res = await fetch(`${this.aiUrl}/api/v1/ai/scam/analyze-file`, {
         method: 'POST',
+        headers: this.internalHeaders(),
         body: form,
       });
       if (!res.ok) {
@@ -81,7 +103,7 @@ export class AiBridgeService {
           : null,
       };
     } catch (error: any) {
-      this.logger.warn(`AI Engine Scam Image offline: ${error.message}`);
+      this.assertFallbackAllowed('scam/analyze-file', error.message);
       return {
         ...this.getMockScamResult('IMAGE', filename),
         extracted_text: '',
@@ -95,7 +117,7 @@ export class AiBridgeService {
       const response = await axios.post(
         `${this.aiUrl}/api/v1/ai/rag/analyze-doc`,
         { doc_name: docName, text: textContent },
-        { timeout: 30000 },
+        { timeout: 30000, headers: this.internalHeaders() },
       );
       const data = response.data;
       return {
@@ -113,12 +135,12 @@ export class AiBridgeService {
         rag_references: data.rag_references || [],
       };
     } catch (error: any) {
-      this.logger.warn(`AI Engine RAG Service offline, falling back to mock: ${error.message}`);
+      this.assertFallbackAllowed('rag/analyze-doc', error.message);
       return this.getMockRagResult(docName, textContent);
     }
   }
 
-  // 2a. Gửi tệp hợp đồng thật (PDF/DOCX/Ảnh/TXT) sang AI Multimodal (/api/v1/ai/rag/analyze-file)
+  // 2a. Gửi tệp hợp đồng thật (Word/Excel/PDF/PPT/MD/TXT/Ảnh) sang AI Multimodal (/api/v1/ai/rag/analyze-file)
   async analyzeDocumentFile(
     buffer: Buffer,
     filename: string,
@@ -133,6 +155,7 @@ export class AiBridgeService {
 
       const res = await fetch(`${this.aiUrl}/api/v1/ai/rag/analyze-file`, {
         method: 'POST',
+        headers: this.internalHeaders(),
         body: form,
       });
       if (!res.ok) {
@@ -157,7 +180,7 @@ export class AiBridgeService {
         rag_references: data.rag_references || [],
       };
     } catch (error: any) {
-      this.logger.warn(`AI Engine RAG File offline, falling back: ${error.message}`);
+      this.assertFallbackAllowed('rag/analyze-file', error.message);
       return {
         ...this.getMockRagResult(filename, ''),
         file_category: 'unknown',
@@ -177,7 +200,7 @@ export class AiBridgeService {
       const response = await axios.post(
         `${this.aiUrl}/api/v1/ai/rag/chat`,
         { doc_name: docName, document_text: documentText, question },
-        { timeout: 20000 },
+        { timeout: 25000, headers: this.internalHeaders() },
       );
       const data = response.data;
       const rawCitations: any[] = Array.isArray(data.citations) ? data.citations : [];
@@ -200,7 +223,7 @@ export class AiBridgeService {
         citations: normalized,
       };
     } catch (error: any) {
-      this.logger.warn(`AI Engine RAG Chat offline, falling back to local Q&A: ${error.message}`);
+      this.assertFallbackAllowed('rag/chat', error.message);
       return this.getMockRagChatResult(docName, documentText, question);
     }
   }
@@ -212,14 +235,14 @@ export class AiBridgeService {
       const response = await axios.post(
         `${this.aiUrl}/api/v1/ai/advisor/recommend`,
         { action: proposedAction, persona },
-        { timeout: 15000 },
+        { timeout: 25000, headers: this.internalHeaders() },
       );
       return {
         advice_id: response.data.advice_id || adviceId,
         ...response.data,
       };
     } catch (error: any) {
-      this.logger.warn(`AI Engine Advisor offline, falling back to mock: ${error.message}`);
+      this.assertFallbackAllowed('advisor/recommend', error.message);
       return {
         advice_id: adviceId,
         ...this.getMockAdvisorResult(proposedAction, persona),
@@ -238,7 +261,7 @@ export class AiBridgeService {
       const response = await axios.post(
         `${this.aiUrl}/api/v1/ai/incidents/summarize`,
         payload,
-        { timeout: 25000 },
+        { timeout: 25000, headers: this.internalHeaders() },
       );
       return response.data;
     } catch (error: any) {

@@ -23,10 +23,19 @@ export class UserDocument {
   doc_type: string; // LOAN_CONTRACT, CREDIT_TERMS, INVESTMENT_PROPOSAL
 
   @Column({ nullable: true })
+  file_category: string; // WORD, EXCEL, POWERPOINT, PDF, MARKDOWN, TEXT, IMAGE
+
+  @Column({ nullable: true })
+  unit_summary: string;
+
+  @Column({ nullable: true })
   risk_rating: string; // LOW_RISK, MEDIUM_RISK, HIGH_RISK
 
   @Column({ type: 'text', nullable: true })
   summary: string;
+
+  @Column({ type: 'text', nullable: true })
+  raw_text_masked: string;
 
   @Column('jsonb', { default: [] })
   hidden_traps: any[];

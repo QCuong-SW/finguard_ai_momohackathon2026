@@ -6,6 +6,7 @@ import * as fs from 'fs';
 import PDFDocument = require('pdfkit');
 import { IncidentReport } from './entities/incident-report.entity';
 import { AiBridgeService } from '../ai-bridge/ai-bridge.service';
+import { PrivacyService } from '../privacy/privacy.service';
 import { MemoryStoreService, StoredIncident } from '../../common/storage/memory-store.service';
 import { CreateIncidentReportDto } from './dto/create-incident.dto';
 
@@ -17,28 +18,32 @@ export class IncidentsService {
     private readonly incidentRepo: Repository<IncidentReport> | null,
     private readonly memoryStore: MemoryStoreService,
     private readonly aiBridge: AiBridgeService,
+    private readonly privacyService: PrivacyService,
   ) {}
 
-  async createReport(dto: CreateIncidentReportDto, ipMasked?: string) {
+  async createReport(dto: CreateIncidentReportDto, userId: string, ipMasked?: string) {
     const code = `INC-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(100 + Math.random() * 900)}`;
     const nowIso = new Date().toISOString();
-    const persona = this.memoryStore.persona;
+    const persona = this.memoryStore.getPersonaForUser(userId);
 
     const attachedScamIds = dto.scam_ids || (dto.attached_scam_id ? [dto.attached_scam_id] : []);
     const attachedTxIds = dto.transaction_ids || dto.attached_tx_ids || [];
 
+    const userTxs = this.memoryStore.transactions.filter((t) => t.user_id === userId);
+    const userScans = this.memoryStore.scamScans.filter((s) => s.user_id === userId);
+
     const totalLoss =
       dto.total_loss !== undefined
         ? dto.total_loss
-        : this.memoryStore.transactions
+        : userTxs
             .filter((t) => attachedTxIds.includes(t.id))
             .reduce((sum, t) => sum + t.amount, 0) || 8_500_000;
 
     const matchedScam =
       attachedScamIds.length > 0
-        ? this.memoryStore.scamScans.find((s) => attachedScamIds.includes(s.scan_id))
-        : this.memoryStore.scamScans[0] || null;
-    const matchedTxs = this.memoryStore.transactions.filter((t) =>
+        ? userScans.find((s) => attachedScamIds.includes(s.scan_id))
+        : userScans[0] || null;
+    const matchedTxs = userTxs.filter((t) =>
       attachedTxIds.length > 0 ? attachedTxIds.includes(t.id) : t.is_anomaly && t.status !== 'VERIFIED',
     );
 
@@ -91,7 +96,7 @@ export class IncidentsService {
 
     if (this.incidentRepo) {
       const report = this.incidentRepo.create({
-        user_id: dto.user_id || null,
+        user_id: userId,
         incident_code: code,
         status: 'READY_FOR_EXPORT',
         total_financial_loss: totalLoss,
@@ -99,7 +104,7 @@ export class IncidentsService {
         timeline_events: timeline,
         attached_scam_ids: attachedScamIds,
         attached_transaction_ids: attachedTxIds,
-        pdf_file_path: `/exports/${code}.pdf`,
+        pdf_file_path: `/api/v1/incidents/${code}/download-pdf`,
       });
       const saved = await this.incidentRepo.save(report);
       id = saved.id;
@@ -107,7 +112,7 @@ export class IncidentsService {
 
     const stored: StoredIncident = {
       id,
-      user_id: dto.user_id || null,
+      user_id: userId,
       incident_code: code,
       status: 'READY_FOR_EXPORT',
       generated_at: nowIso,
@@ -129,7 +134,8 @@ export class IncidentsService {
     };
 
     this.memoryStore.incidents.unshift(stored);
-    this.memoryStore.addAuditLog(
+    await this.privacyService.recordAudit(
+      userId,
       'EXPORT',
       `Đóng gói hồ sơ sự cố ${code} (thiệt hại ${totalLoss.toLocaleString('vi-VN')}đ) sẵn sàng trình báo`,
       ipMasked,
@@ -148,27 +154,54 @@ export class IncidentsService {
     };
   }
 
-  async findAll() {
+  async findAll(userId: string, page = 1, limit = 20) {
+    const safeLimit = Math.min(Math.max(Number(limit) || 20, 1), 100);
+    const safePage = Math.max(Number(page) || 1, 1);
+
     if (this.incidentRepo) {
-      const rows = await this.incidentRepo.find({ order: { created_at: 'DESC' } });
-      if (rows.length > 0) return rows;
+      const rows = await this.incidentRepo.find({
+        where: { user_id: userId },
+        order: { created_at: 'DESC' },
+        skip: (safePage - 1) * safeLimit,
+        take: safeLimit,
+      });
+      const persona = this.memoryStore.getPersonaForUser(userId);
+      return rows.map((r) => ({
+        id: r.id,
+        user_id: r.user_id,
+        incident_code: r.incident_code,
+        status: r.status || 'READY_FOR_EXPORT',
+        generated_at: r.created_at?.toISOString() || new Date().toISOString(),
+        victim_info: { name: persona.full_name, masked_phone: persona.masked_phone },
+        executive_summary: r.executive_summary,
+        total_financial_loss: Number(r.total_financial_loss),
+        timeline: r.timeline_events || [],
+        evidence_files: ['evidence_chat_screenshot_masked.png', 'bank_statement_extract.pdf'],
+        attached_scam_ids: r.attached_scam_ids || [],
+        attached_transaction_ids: r.attached_transaction_ids || [],
+        download_pdf_url: `/api/v1/incidents/${r.incident_code}/download-pdf`,
+      }));
     }
-    return this.memoryStore.incidents;
+
+    const filtered = this.memoryStore.incidents.filter((i) => i.user_id === userId);
+    const start = (safePage - 1) * safeLimit;
+    return filtered.slice(start, start + safeLimit);
   }
 
-  async findOne(idOrCode: string): Promise<StoredIncident> {
-    const found = this.memoryStore.incidents.find(
-      (i) => i.id === idOrCode || i.incident_code === idOrCode,
-    );
-    if (found) return found;
-
+  async findOne(idOrCode: string, userId: string): Promise<StoredIncident> {
     if (this.incidentRepo) {
       const isUuid =
         /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idOrCode);
       const dbRow = await this.incidentRepo.findOne({
-        where: isUuid ? [{ id: idOrCode }, { incident_code: idOrCode }] : { incident_code: idOrCode },
+        where: isUuid
+          ? [
+              { id: idOrCode, user_id: userId },
+              { incident_code: idOrCode, user_id: userId },
+            ]
+          : { incident_code: idOrCode, user_id: userId },
       });
       if (dbRow) {
+        const persona = this.memoryStore.getPersonaForUser(userId);
         return {
           id: dbRow.id,
           user_id: dbRow.user_id,
@@ -176,8 +209,8 @@ export class IncidentsService {
           status: (dbRow.status as any) || 'READY_FOR_EXPORT',
           generated_at: dbRow.created_at?.toISOString() || new Date().toISOString(),
           victim_info: {
-            name: this.memoryStore.persona.full_name,
-            masked_phone: this.memoryStore.persona.masked_phone,
+            name: persona.full_name,
+            masked_phone: persona.masked_phone,
           },
           executive_summary: dbRow.executive_summary,
           total_financial_loss: Number(dbRow.total_financial_loss),
@@ -189,6 +222,11 @@ export class IncidentsService {
         };
       }
     }
+
+    const found = this.memoryStore.incidents.find(
+      (i) => (i.id === idOrCode || i.incident_code === idOrCode) && i.user_id === userId,
+    );
+    if (found) return found;
 
     throw new NotFoundException(`Không tìm thấy hồ sơ sự cố ${idOrCode}`);
   }

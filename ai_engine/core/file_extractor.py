@@ -93,6 +93,19 @@ def _xml_text(elem: ET.Element) -> str:
     return "".join(t.text for t in elem.iter() if t.tag.endswith("}t") and t.text).strip()
 
 
+_MAX_ZIP_UNCOMPRESSED_BYTES = 50 * 1024 * 1024  # 50MB chống Zip Bomb
+_MAX_ZIP_ENTRIES = 500
+
+
+def _assert_safe_zip_archive(zf: zipfile.ZipFile) -> None:
+    infos = zf.infolist()
+    if len(infos) > _MAX_ZIP_ENTRIES:
+        raise ValueError(f"Tệp nén chứa quá nhiều mục ({len(infos)} > {_MAX_ZIP_ENTRIES}).")
+    total_size = sum(info.file_size for info in infos)
+    if total_size > _MAX_ZIP_UNCOMPRESSED_BYTES:
+        raise ValueError("Dung lượng giải nén tệp vượt quá giới hạn an toàn (50MB).")
+
+
 # ------------------------------------------------------------------
 # 1. WORD (.docx + fallback .doc)
 # ------------------------------------------------------------------
@@ -101,6 +114,7 @@ def _extract_docx(file_bytes: bytes) -> Tuple[str, int, List[str]]:
     sections: List[str] = []
 
     with zipfile.ZipFile(io.BytesIO(file_bytes)) as zf:
+        _assert_safe_zip_archive(zf)
         names = set(zf.namelist())
 
         # Header / Footer (thường ẩn ghi chú điều khoản/biểu phí nhỏ)
@@ -169,6 +183,7 @@ def _extract_xlsx(file_bytes: bytes) -> Tuple[str, int, List[str]]:
     sheet_outputs: List[str] = []
 
     with zipfile.ZipFile(io.BytesIO(file_bytes)) as zf:
+        _assert_safe_zip_archive(zf)
         names = set(zf.namelist())
 
         # Shared strings table
@@ -265,6 +280,7 @@ def _extract_pptx(file_bytes: bytes) -> Tuple[str, int, List[str]]:
     slides_out: List[str] = []
 
     with zipfile.ZipFile(io.BytesIO(file_bytes)) as zf:
+        _assert_safe_zip_archive(zf)
         names = set(zf.namelist())
         slide_files = sorted(
             [n for n in names if re.match(r"ppt/slides/slide\d+\.xml$", n)],
