@@ -77,53 +77,23 @@ export function ScamScannerView({
     useState<AdvisorDecisionResult | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [detailsExpanded, setDetailsExpanded] = useState(false);
-  const manualPinnedRef = useRef(false);
-  const lastToggleAtRef = useRef(0);
   const detailsRef = useRef<HTMLDivElement>(null);
-  const detailsInnerRef = useRef<HTMLDivElement>(null);
-  const [measuredHeight, setMeasuredHeight] = useState<number>(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Reset to compact indicator whenever a brand-new scan finishes
   useEffect(() => {
     if (latestScan?.scan_id) {
       setDetailsExpanded(false);
-      manualPinnedRef.current = false;
     }
   }, [latestScan?.scan_id]);
 
-  // Measure content height cleanly so expansion uses smooth height + GPU opacity/transform without grid reflow jank
+  // Reveal smoothly on first downward scroll without ever fighting scrollbar height
   useEffect(() => {
-    const el = detailsInnerRef.current;
-    if (!el) return;
-    const updateHeight = () => setMeasuredHeight(el.scrollHeight);
-    updateHeight();
-    if (typeof ResizeObserver !== 'undefined') {
-      const ro = new ResizeObserver(updateHeight);
-      ro.observe(el);
-      return () => ro.disconnect();
-    }
-  }, [latestScan, advisorVerdict, scanHistory.length]);
-
-  // Jitter-free wheel reveal/collapse with cooldown so scrolling never fights layout height
-  useEffect(() => {
-    if (!latestScan || isScanning) return;
+    if (!latestScan || isScanning || detailsExpanded) return;
 
     const onWheel = (e: WheelEvent) => {
-      const now = Date.now();
-      if (now - lastToggleAtRef.current < 420) return;
-
-      if (e.deltaY > 12 && !detailsExpanded) {
-        lastToggleAtRef.current = now;
+      if (e.deltaY > 10) {
         setDetailsExpanded(true);
-      } else if (
-        e.deltaY < -35 &&
-        window.scrollY <= 2 &&
-        detailsExpanded &&
-        !manualPinnedRef.current
-      ) {
-        lastToggleAtRef.current = now;
-        setDetailsExpanded(false);
       }
     };
 
@@ -670,26 +640,14 @@ export function ScamScannerView({
           {/* Compact Status Trigger Bar (Always visible right below form) */}
           <div
             onClick={() => {
-              const next = !detailsExpanded;
-              manualPinnedRef.current = next;
-              setDetailsExpanded(next);
-              if (next) {
-                setTimeout(() => {
-                  detailsRef.current?.scrollIntoView({
-                    behavior: 'smooth',
-                    block: 'nearest',
-                  });
-                }, 120);
-              }
+              setDetailsExpanded((prev) => !prev);
             }}
             role="button"
             tabIndex={0}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
-                const next = !detailsExpanded;
-                manualPinnedRef.current = next;
-                setDetailsExpanded(next);
+                setDetailsExpanded((prev) => !prev);
               }
             }}
             className={`cursor-pointer select-none rounded-2xl border px-4 py-3.5 sm:px-5 flex flex-wrap items-center justify-between gap-3 transition-all duration-200 ${
@@ -726,7 +684,7 @@ export function ScamScannerView({
                 </div>
                 <p className="text-xs text-finguard-muted mt-0.5">
                   {detailsExpanded
-                    ? 'Bấm để thu gọn hoặc cuộn lên trên'
+                    ? 'Bấm vào đây để thu gọn chi tiết'
                     : 'Bấm vào đây hoặc cuộn xuống để xem chi tiết phân tích'}
                 </p>
               </div>
@@ -780,21 +738,11 @@ export function ScamScannerView({
             </div>
           </div>
 
-          {/* Smooth Collapsible / Scroll-Reveal Detailed Breakdown (60fps GPU-friendly) */}
-          <div
-            ref={detailsRef}
-            style={{
-              maxHeight: detailsExpanded ? `${measuredHeight + 32}px` : '0px',
-            }}
-            className="overflow-hidden transition-[max-height] duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[max-height]"
-          >
+          {/* Pure GPU Opacity + Transform Reveal (Zero layout-reflow / zero scroll jitter) */}
+          {detailsExpanded && (
             <div
-              ref={detailsInnerRef}
-              className={`pt-4 space-y-4 transition-[opacity,transform] duration-300 ease-out will-change-[opacity,transform] ${
-                detailsExpanded
-                  ? 'opacity-100 translate-y-0'
-                  : 'opacity-0 -translate-y-2 pointer-events-none'
-              }`}
+              ref={detailsRef}
+              className="animate-fade-slide-up pt-4 space-y-4 will-change-[opacity,transform]"
             >
                 {/* Summary Banner */}
                 <div
@@ -967,7 +915,7 @@ export function ScamScannerView({
             </div>
           </div>
             </div>
-          </div>
+          )}
         </section>
       )}
     </div>
