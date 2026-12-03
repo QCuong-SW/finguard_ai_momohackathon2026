@@ -9,32 +9,20 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const isProd = process.env.NODE_ENV === 'production';
 
+  app.enableCors({
+    origin: true, // Cho phép mọi domain (tự động phản hồi đúng Origin thay vì '*')
+    methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
+    credentials: true,
+    allowedHeaders: 'Content-Type, Accept, Authorization, X-Requested-With',
+    exposedHeaders: ['Content-Disposition'],
+  });
+
   // HTTP Security Headers
   app.use(
     helmet({
       crossOriginResourcePolicy: { policy: 'cross-origin' },
     }),
   );
-
-  // Strict CORS whitelist (không mở wildcard '*' kèm credentials trên Production)
-  const corsOriginsRaw =
-    process.env.CORS_ORIGINS || 'http://localhost:3000,http://127.0.0.1:3000';
-  const allowedOrigins = corsOriginsRaw
-    .split(',')
-    .map((o) => o.trim())
-    .filter(Boolean);
-
-  app.enableCors({
-    origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
-        return callback(null, true);
-      }
-      return callback(new Error(`Origin ${origin} không nằm trong danh sách CORS cho phép`), false);
-    },
-    methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
-    credentials: true,
-    exposedHeaders: ['Content-Disposition'],
-  });
 
   app.setGlobalPrefix('api/v1');
 

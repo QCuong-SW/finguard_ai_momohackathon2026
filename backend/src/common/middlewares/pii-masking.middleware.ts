@@ -15,6 +15,7 @@ export class PiiMaskingMiddleware implements NestMiddleware {
   ]);
 
   use(req: Request, res: Response, next: NextFunction) {
+    if (req.method === 'OPTIONS') return next();
     if (PiiMaskingMiddleware.SKIP_PATHS.some((p) => req.originalUrl?.startsWith(p))) {
       return next();
     }
