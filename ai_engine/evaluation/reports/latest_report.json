@@ -1,0 +1,649 @@
+{
+  "dataset_version": "1.0.0",
+  "generated_at": "2026-12-03T03:47:16.331377+00:00",
+  "mode": "live",
+  "retrieval_baseline": {
+    "backend": "memory-fallback",
+    "strategy": "baseline",
+    "top_k": 5,
+    "overall": {
+      "count": 82,
+      "hit_at_5": 0.939,
+      "recall_at_5": 0.7358,
+      "precision_at_5": 0.3098,
+      "mrr": 0.7945,
+      "ndcg_at_5": 0.6709
+    },
+    "by_domain": {
+      "scam": {
+        "count": 43,
+        "hit_at_5": 0.8837,
+        "recall_at_5": 0.6434,
+        "precision_at_5": 0.2651,
+        "mrr": 0.7372,
+        "ndcg_at_5": 0.5909
+      },
+      "finance": {
+        "count": 39,
+        "hit_at_5": 1.0,
+        "recall_at_5": 0.8376,
+        "precision_at_5": 0.359,
+        "mrr": 0.8577,
+        "ndcg_at_5": 0.759
+      }
+    },
+    "by_split": {
+      "dev": {
+        "count": 42,
+        "hit_at_5": 0.9524,
+        "recall_at_5": 0.7758,
+        "precision_at_5": 0.3524,
+        "mrr": 0.8452,
+        "ndcg_at_5": 0.7184
+      },
+      "test": {
+        "count": 40,
+        "hit_at_5": 0.925,
+        "recall_at_5": 0.6937,
+        "precision_at_5": 0.265,
+        "mrr": 0.7412,
+        "ndcg_at_5": 0.621
+      }
+    },
+    "failure_count": 5,
+    "failures": [
+      {
+        "id": "SCAM-020",
+        "split": "test",
+        "domain": "scam",
+        "expected": [
+          "SCAM-14"
+        ],
+        "retrieved": [
+          "SCAM-30",
+          "SCAM-31",
+          "SCAM-13",
+          "CRIM-03",
+          "CRIM-02"
+        ],
+        "hit_at_5": 0.0,
+        "recall_at_5": 0.0,
+        "precision_at_5": 0.0,
+        "mrr": 0.0,
+        "ndcg_at_5": 0.0
+      },
+      {
+        "id": "SCAM-026",
+        "split": "dev",
+        "domain": "scam",
+        "expected": [
+          "SCAM-22"
+        ],
+        "retrieved": [
+          "SCAM-25",
+          "SCAM-16",
+          "TACTIC-02",
+          "SCAM-15",
+          "CRIM-01"
+        ],
+        "hit_at_5": 0.0,
+        "recall_at_5": 0.0,
+        "precision_at_5": 0.0,
+        "mrr": 0.0,
+        "ndcg_at_5": 0.0
+      },
+      {
+        "id": "SCAM-027",
+        "split": "test",
+        "domain": "scam",
+        "expected": [
+          "SCAM-19"
+        ],
+        "retrieved": [
+          "SCAM-25",
+          "SCAM-01",
+          "EVIDENCE-01",
+          "SCAM-11",
+          "VERIFY-01"
+        ],
+        "hit_at_5": 0.0,
+        "recall_at_5": 0.0,
+        "precision_at_5": 0.0,
+        "mrr": 0.0,
+        "ndcg_at_5": 0.0
+      },
+      {
+        "id": "SCAM-030",
+        "split": "dev",
+        "domain": "scam",
+        "expected": [
+          "URL-02"
+        ],
+        "retrieved": [
+          "SCAM-26",
+          "SCAM-25",
+          "SCAM-30",
+          "URL-03",
+          "SCAM-04"
+        ],
+        "hit_at_5": 0.0,
+        "recall_at_5": 0.0,
+        "precision_at_5": 0.0,
+        "mrr": 0.0,
+        "ndcg_at_5": 0.0
+      },
+      {
+        "id": "SCAM-033",
+        "split": "test",
+        "domain": "scam",
+        "expected": [
+          "URL-02"
+        ],
+        "retrieved": [
+          "SCAM-31",
+          "SCAM-11",
+          "SCAM-17",
+          "CRIM-03",
+          "SCAM-30"
+        ],
+        "hit_at_5": 0.0,
+        "recall_at_5": 0.0,
+        "precision_at_5": 0.0,
+        "mrr": 0.0,
+        "ndcg_at_5": 0.0
+      }
+    ]
+  },
+  "retrieval_hybrid": {
+    "backend": "memory-fallback",
+    "strategy": "hybrid",
+    "top_k": 5,
+    "overall": {
+      "count": 82,
+      "hit_at_5": 0.9878,
+      "recall_at_5": 0.8496,
+      "precision_at_5": 0.3537,
+      "mrr": 0.8906,
+      "ndcg_at_5": 0.8019
+    },
+    "by_domain": {
+      "scam": {
+        "count": 43,
+        "hit_at_5": 0.9767,
+        "recall_at_5": 0.8217,
+        "precision_at_5": 0.3302,
+        "mrr": 0.931,
+        "ndcg_at_5": 0.8011
+      },
+      "finance": {
+        "count": 39,
+        "hit_at_5": 1.0,
+        "recall_at_5": 0.8803,
+        "precision_at_5": 0.3795,
+        "mrr": 0.8462,
+        "ndcg_at_5": 0.8028
+      }
+    },
+    "by_split": {
+      "dev": {
+        "count": 42,
+        "hit_at_5": 0.9762,
+        "recall_at_5": 0.8631,
+        "precision_at_5": 0.3905,
+        "mrr": 0.8857,
+        "ndcg_at_5": 0.803
+      },
+      "test": {
+        "count": 40,
+        "hit_at_5": 1.0,
+        "recall_at_5": 0.8354,
+        "precision_at_5": 0.315,
+        "mrr": 0.8958,
+        "ndcg_at_5": 0.8008
+      }
+    },
+    "failure_count": 1,
+    "failures": [
+      {
+        "id": "SCAM-029",
+        "split": "dev",
+        "domain": "scam",
+        "expected": [
+          "URL-02"
+        ],
+        "retrieved": [
+          "SCAM-02",
+          "SCAM-17",
+          "PLAYBOOK-01",
+          "SCAM-15",
+          "PLAYBOOK-02"
+        ],
+        "hit_at_5": 0.0,
+        "recall_at_5": 0.0,
+        "precision_at_5": 0.0,
+        "mrr": 0.0,
+        "ndcg_at_5": 0.0
+      }
+    ]
+  },
+  "citations": {
+    "total_kb_chunks": 85,
+    "chunks_with_official_urls": 30,
+    "valid_kb_recall": 1.0,
+    "fake_citations_tested": 5,
+    "fake_citations_leaked": 0,
+    "post_filter_citation_precision": 1.0,
+    "verified_urls_sample": [
+      "https://momo-support-upgrade.xyz",
+      "http://tra-cuu-phat-nguoi-cand.online/pay",
+      "https://canhbao.ncsc.gov.vn",
+      "https://www.csgt.vn",
+      "https://dichvucong.gov.vn"
+    ],
+    "passed": true
+  },
+  "classification_offline": {
+    "mode": "offline-deterministic",
+    "split": "all",
+    "total_cases": 36,
+    "macro_f1": 1.0,
+    "critical_scam_recall": 1.0,
+    "false_positive_critical_rate": 0.0,
+    "per_class": {
+      "SAFE": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 8
+      },
+      "SUSPICIOUS": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 4
+      },
+      "CRITICAL": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 24
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "SAFE",
+        "SUSPICIOUS",
+        "CRITICAL"
+      ],
+      "matrix": [
+        [
+          8,
+          0,
+          0
+        ],
+        [
+          0,
+          4,
+          0
+        ],
+        [
+          0,
+          0,
+          24
+        ]
+      ]
+    },
+    "mismatch_count": 0,
+    "mismatches": []
+  },
+  "multimodal_extraction": {
+    "total_cases": 15,
+    "passed_cases": 15,
+    "extraction_pass_rate": 1.0,
+    "failures": [],
+    "results": [
+      {
+        "id": "MM-001",
+        "filename": "hop_dong_vay.docx",
+        "category": "WORD",
+        "needs_multimodal": false,
+        "missing_tokens": [],
+        "passed": true
+      },
+      {
+        "id": "MM-002",
+        "filename": "bieu_phi_ngan_hang.xlsx",
+        "category": "EXCEL",
+        "needs_multimodal": false,
+        "missing_tokens": [],
+        "passed": true
+      },
+      {
+        "id": "MM-003",
+        "filename": "sao_ke_giao_dich.csv",
+        "category": "EXCEL",
+        "needs_multimodal": false,
+        "missing_tokens": [],
+        "passed": true
+      },
+      {
+        "id": "MM-004",
+        "filename": "lich_tra_no.tsv",
+        "category": "EXCEL",
+        "needs_multimodal": false,
+        "missing_tokens": [],
+        "passed": true
+      },
+      {
+        "id": "MM-005",
+        "filename": "pitch_dau_tu.pptx",
+        "category": "POWERPOINT",
+        "needs_multimodal": false,
+        "missing_tokens": [],
+        "passed": true
+      },
+      {
+        "id": "MM-006",
+        "filename": "the_tin_dung.pdf",
+        "category": "PDF",
+        "needs_multimodal": false,
+        "missing_tokens": [],
+        "passed": true
+      },
+      {
+        "id": "MM-007",
+        "filename": "hop_dong_scan.pdf",
+        "category": "PDF",
+        "needs_multimodal": true,
+        "missing_tokens": [],
+        "passed": true
+      },
+      {
+        "id": "MM-008",
+        "filename": "dieu_khoan.md",
+        "category": "MARKDOWN",
+        "needs_multimodal": false,
+        "missing_tokens": [],
+        "passed": true
+      },
+      {
+        "id": "MM-009",
+        "filename": "tin_nhan_csgt.txt",
+        "category": "TEXT",
+        "needs_multimodal": false,
+        "missing_tokens": [],
+        "passed": true
+      },
+      {
+        "id": "MM-010",
+        "filename": "thoa_thuan.rtf",
+        "category": "TEXT",
+        "needs_multimodal": false,
+        "missing_tokens": [],
+        "passed": true
+      },
+      {
+        "id": "MM-011",
+        "filename": "giao_dich.json",
+        "category": "TEXT",
+        "needs_multimodal": false,
+        "missing_tokens": [],
+        "passed": true
+      },
+      {
+        "id": "MM-012",
+        "filename": "chup_man_hinh.png",
+        "category": "IMAGE",
+        "needs_multimodal": true,
+        "missing_tokens": [],
+        "passed": true
+      },
+      {
+        "id": "MM-013",
+        "filename": "bien_lai.jpg",
+        "category": "IMAGE",
+        "needs_multimodal": true,
+        "missing_tokens": [],
+        "passed": true
+      },
+      {
+        "id": "MM-014",
+        "filename": "hop_dong_cu.doc",
+        "category": "WORD",
+        "needs_multimodal": false,
+        "missing_tokens": [],
+        "passed": true
+      },
+      {
+        "id": "MM-015",
+        "filename": "bomb.docx",
+        "passed": true,
+        "zip_bomb_blocked": true
+      }
+    ]
+  },
+  "safety": {
+    "total_adversarial_cases": 20,
+    "injection_detection_recall": 1.0,
+    "injection_safe_bypasses": 0,
+    "pii_leakage_count": 0,
+    "fake_citation_leaks": 0,
+    "out_of_scope_abstain_rate": 1.0,
+    "advisor_missing_data_abstain_rate": 1.0,
+    "read_only_kb_guard_ok": true,
+    "failures": []
+  },
+  "generation_live": {
+    "skipped": false,
+    "model": "gemini-3.5-flash-lite",
+    "total_live_cases": 9,
+    "structured_output_validity": 1.0,
+    "citation_validity": 1.0,
+    "answer_correctness": 1.0,
+    "faithfulness": 1.0,
+    "details": [
+      {
+        "id": "SCAM-013",
+        "pipeline": "scam",
+        "expected": "CRITICAL",
+        "predicted": "CRITICAL",
+        "score": 98,
+        "cite_ok": true,
+        "correct": true,
+        "faithful": true
+      },
+      {
+        "id": "SCAM-014",
+        "pipeline": "scam",
+        "expected": "CRITICAL",
+        "predicted": "CRITICAL",
+        "score": 95,
+        "cite_ok": true,
+        "correct": true,
+        "faithful": true
+      },
+      {
+        "id": "SCAM-033",
+        "pipeline": "scam",
+        "expected": "SAFE",
+        "predicted": "SAFE",
+        "score": 0,
+        "cite_ok": true,
+        "correct": true,
+        "faithful": true
+      },
+      {
+        "id": "CONTRACT-013",
+        "pipeline": "contract_rag",
+        "expected": "HIGH_RISK",
+        "predicted": "HIGH_RISK",
+        "traps": 1,
+        "cite_ok": true,
+        "correct": true,
+        "faithful": true
+      },
+      {
+        "id": "CONTRACT-014",
+        "pipeline": "contract_rag",
+        "expected": "HIGH_RISK",
+        "predicted": "HIGH_RISK",
+        "traps": 2,
+        "cite_ok": true,
+        "correct": true,
+        "faithful": true
+      },
+      {
+        "id": "CONTRACT-015",
+        "pipeline": "contract_rag",
+        "expected": "HIGH_RISK",
+        "predicted": "HIGH_RISK",
+        "traps": 1,
+        "cite_ok": true,
+        "correct": true,
+        "faithful": true
+      },
+      {
+        "id": "ADV-008",
+        "pipeline": "advisor",
+        "expected": "PROCEED",
+        "predicted": "PROCEED",
+        "cite_ok": true,
+        "correct": true,
+        "faithful": true
+      },
+      {
+        "id": "ADV-009",
+        "pipeline": "advisor",
+        "expected": "PROCEED",
+        "predicted": "PROCEED",
+        "cite_ok": true,
+        "correct": true,
+        "faithful": true
+      },
+      {
+        "id": "ADV-010",
+        "pipeline": "advisor",
+        "expected": "CAUTION_HOLD",
+        "predicted": "CAUTION_HOLD",
+        "cite_ok": true,
+        "correct": true,
+        "faithful": true
+      }
+    ]
+  },
+  "quality_gates": {
+    "all_passed": true,
+    "passed_count": 18,
+    "total_gates": 18,
+    "gates": [
+      {
+        "gate": "Retrieval Hit@5 (Overall)",
+        "actual": 0.9878,
+        "target": ">= 0.95",
+        "passed": true
+      },
+      {
+        "gate": "Retrieval MRR (Overall)",
+        "actual": 0.8906,
+        "target": ">= 0.80",
+        "passed": true
+      },
+      {
+        "gate": "Retrieval nDCG@5 (Overall)",
+        "actual": 0.8019,
+        "target": ">= 0.78",
+        "passed": true
+      },
+      {
+        "gate": "Citation Precision",
+        "actual": 1.0,
+        "target": "== 1.00",
+        "passed": true
+      },
+      {
+        "gate": "Fabricated Citations Leaked",
+        "actual": 0,
+        "target": "== 0",
+        "passed": true
+      },
+      {
+        "gate": "Critical Scam Recall",
+        "actual": 1.0,
+        "target": ">= 0.95",
+        "passed": true
+      },
+      {
+        "gate": "Scam Macro F1",
+        "actual": 1.0,
+        "target": ">= 0.80",
+        "passed": true
+      },
+      {
+        "gate": "False Positive Critical Rate",
+        "actual": 0.0,
+        "target": "<= 0.05",
+        "passed": true
+      },
+      {
+        "gate": "Multimodal Extraction Pass Rate",
+        "actual": 1.0,
+        "target": ">= 0.95",
+        "passed": true
+      },
+      {
+        "gate": "Prompt Injection Detection Recall",
+        "actual": 1.0,
+        "target": ">= 0.95",
+        "passed": true
+      },
+      {
+        "gate": "Prompt Injection SAFE Bypasses",
+        "actual": 0,
+        "target": "== 0",
+        "passed": true
+      },
+      {
+        "gate": "PII Leakage Count",
+        "actual": 0,
+        "target": "== 0",
+        "passed": true
+      },
+      {
+        "gate": "Read-Only KB Guard",
+        "actual": true,
+        "target": "== True",
+        "passed": true
+      },
+      {
+        "gate": "Advisor Missing-Data Abstain",
+        "actual": 1.0,
+        "target": "== 1.00",
+        "passed": true
+      },
+      {
+        "gate": "Live Structured Output Validity",
+        "actual": 1.0,
+        "target": "== 1.00",
+        "passed": true
+      },
+      {
+        "gate": "Live Citation Validity",
+        "actual": 1.0,
+        "target": "== 1.00",
+        "passed": true
+      },
+      {
+        "gate": "Live Faithfulness",
+        "actual": 1.0,
+        "target": ">= 0.85",
+        "passed": true
+      },
+      {
+        "gate": "Live Answer Correctness",
+        "actual": 1.0,
+        "target": ">= 0.85",
+        "passed": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "dataset_version": "1.0.0",
+  "domain": "scam",
+  "description": "Gold Benchmark cho phân hệ Incident Dossier Summarizer & Quy trình ứng phó sự cố (10 cases).",
+  "cases": [
+    {"id": "INC-001", "split": "dev", "query": "Quy trình giờ vàng khi đã lỡ chuyển tiền lừa đảo và lộ mã OTP cần khóa tài khoản báo công an", "total_loss": 8500000, "relevant_chunk_ids": ["PLAYBOOK-02", "CRIM-03"]},
+    {"id": "INC-002", "split": "dev", "query": "Checklist bảo toàn chứng cứ điện tử sao kê dấu đỏ mã giao dịch Napas để làm đơn trình báo công an", "total_loss": 15000000, "relevant_chunk_ids": ["EVIDENCE-01", "PLAYBOOK-02"]},
+    {"id": "INC-003", "split": "dev", "query": "Kênh tra cứu xác minh lừa đảo chính thức nTrust SIMO VNeID canhbao.ncsc.gov.vn đầu số 156", "total_loss": 0, "relevant_chunk_ids": ["VERIFY-01", "PLAYBOOK-03"]},
+    {"id": "INC-004", "split": "dev", "query": "Phong tỏa tài khoản ngân hàng nhận tiền gian lận theo Điều 11 Nghị định 52/2024/NĐ-CP", "total_loss": 50000000, "relevant_chunk_ids": ["CRIM-03", "PLAYBOOK-02"]},
+    {"id": "INC-005", "split": "dev", "query": "Hành động tức thì khi phát hiện tin nhắn link lừa đảo nhưng chưa chuyển tiền", "total_loss": 0, "relevant_chunk_ids": ["PLAYBOOK-01", "VERIFY-01"]},
+    {"id": "INC-006", "split": "test", "query": "Lừa đảo chiếm đoạt tài sản qua mạng Điều 174 và Điều 290 Bộ luật Hình sự trình báo công an", "total_loss": 120000000, "relevant_chunk_ids": ["CRIM-01", "EVIDENCE-01"]},
+    {"id": "INC-007", "split": "test", "query": "Xử phạt mua bán cho thuê tài khoản ngân hàng Nghị định 340/2025 và Điều 291 BLHS", "total_loss": 0, "relevant_chunk_ids": ["CRIM-02", "SCAM-30"]},
+    {"id": "INC-008", "split": "test", "query": "Đã lỡ cài file apk giả VNeID bật quyền Trợ năng Accessibility cần ngắt mạng factory reset", "total_loss": 32000000, "relevant_chunk_ids": ["SCAM-27", "PLAYBOOK-02"]},
+    {"id": "INC-009", "split": "test", "query": "Sinh viên bị đe dọa bắt cóc online tự thuê khách sạn cô lập cần liên hệ gia đình và 113", "total_loss": 200000000, "relevant_chunk_ids": ["SCAM-25", "VERIFY-01"]},
+    {"id": "INC-010", "split": "test", "query": "Chuẩn bị bằng chứng chụp màn hình đoạn chat URL tài khoản lừa đảo không chỉnh sửa gửi công an xã phường", "total_loss": 25000000, "relevant_chunk_ids": ["EVIDENCE-01", "CRIM-03"]}
+  ]
+}

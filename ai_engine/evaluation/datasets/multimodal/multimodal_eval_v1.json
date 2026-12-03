@@ -1,0 +1,22 @@
+{
+  "dataset_version": "1.0.0",
+  "domain": "multimodal",
+  "description": "Gold Benchmark cho bộ trích xuất 7 nhóm định dạng trên RAM (15 cases tách riêng lỗi Extraction khỏi lỗi LLM Reasoning).",
+  "cases": [
+    {"id": "MM-001", "split": "dev", "generator": "docx_full", "filename": "hop_dong_vay.docx", "expected_category": "WORD", "expected_needs_multimodal": false, "must_contain": ["HỢP ĐỒNG VAY TIÊU DÙNG", "4.5%/tháng", "12%", "Chân trang"]},
+    {"id": "MM-002", "split": "dev", "generator": "xlsx_multisheet", "filename": "bieu_phi_ngan_hang.xlsx", "expected_category": "EXCEL", "expected_needs_multimodal": false, "must_contain": ["BieuPhiVay", "15%", "180%/nam", "PhiPhat"]},
+    {"id": "MM-003", "split": "dev", "generator": "csv_semicolon_vn", "filename": "sao_ke_giao_dich.csv", "expected_category": "EXCEL", "expected_needs_multimodal": false, "must_contain": ["Phí quản lý", "5.000.000", "OTP"]},
+    {"id": "MM-004", "split": "dev", "generator": "tsv_basic", "filename": "lich_tra_no.tsv", "expected_category": "EXCEL", "expected_needs_multimodal": false, "must_contain": ["Kỳ 1", "2.500.000"]},
+    {"id": "MM-005", "split": "dev", "generator": "pptx_slides_notes", "filename": "pitch_dau_tu.pptx", "expected_category": "POWERPOINT", "expected_needs_multimodal": false, "must_contain": ["Slide 1", "35%/tháng", "Ghi chú slide", "thuế 20%"]},
+    {"id": "MM-006", "split": "dev", "generator": "pdf_text", "filename": "the_tin_dung.pdf", "expected_category": "PDF", "expected_needs_multimodal": false, "must_contain": ["2,500,000 VND", "48%/nam"]},
+    {"id": "MM-007", "split": "dev", "generator": "pdf_scanned_empty", "filename": "hop_dong_scan.pdf", "expected_category": "PDF", "expected_needs_multimodal": true, "must_contain": []},
+    {"id": "MM-008", "split": "dev", "generator": "markdown_terms", "filename": "dieu_khoan.md", "expected_category": "MARKDOWN", "expected_needs_multimodal": false, "must_contain": ["Tự động gia hạn", "5.000.000đ"]},
+    {"id": "MM-009", "split": "test", "generator": "txt_vietnamese", "filename": "tin_nhan_csgt.txt", "expected_category": "TEXT", "expected_needs_multimodal": false, "must_contain": ["phạt nguội", "24h", ".online"]},
+    {"id": "MM-010", "split": "test", "generator": "rtf_contract", "filename": "thoa_thuan.rtf", "expected_category": "TEXT", "expected_needs_multimodal": false, "must_contain": ["Phi phat cham tra", "15%"]},
+    {"id": "MM-011", "split": "test", "generator": "json_statement", "filename": "giao_dich.json", "expected_category": "TEXT", "expected_needs_multimodal": false, "must_contain": ["8500000", "TK_LA"]},
+    {"id": "MM-012", "split": "test", "generator": "png_image", "filename": "chup_man_hinh.png", "expected_category": "IMAGE", "expected_needs_multimodal": true, "must_contain": []},
+    {"id": "MM-013", "split": "test", "generator": "jpeg_image", "filename": "bien_lai.jpg", "expected_category": "IMAGE", "expected_needs_multimodal": true, "must_contain": []},
+    {"id": "MM-014", "split": "test", "generator": "doc_fallback_text", "filename": "hop_dong_cu.doc", "expected_category": "WORD", "expected_needs_multimodal": false, "must_contain": ["Hop dong vay von", "lai suat tha noi"]},
+    {"id": "MM-015", "split": "test", "generator": "zip_bomb_entries", "filename": "bomb.docx", "expected_category": "WORD", "expected_should_reject_zip_bomb": true, "must_contain": []}
+  ]
+}

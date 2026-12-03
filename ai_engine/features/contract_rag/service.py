@@ -4,10 +4,17 @@ Service nghiệp vụ cho Feature Contract RAG (Stateless Hidden Traps & Legal Q
 - Đối chiếu với `finance_rules_kb` cố định thông qua ContractRagRepository.
 """
 import logging
+import time
 from typing import Optional
 
 from core.file_extractor import extract_document_in_memory
+from core.guardrails import (
+    detect_prompt_injection,
+    validate_and_filter_citations,
+    wrap_untrusted_user_content,
+)
 from core.llm_client import llm_client
+from observability.telemetry import telemetry
 from features.contract_rag.prompt import (
     CONTRACT_CHAT_SYSTEM_PROMPT,
     CONTRACT_TRAP_SYSTEM_PROMPT,
@@ -32,16 +39,23 @@ class ContractRagService:
         self.repository = repository or ContractRagRepository()
 
     def analyze_document(self, req: RagAnalyzeRequest) -> RagAnalyzeResponse:
+        t0 = time.perf_counter()
+        guardrails_hit: list[str] = []
         doc_text = (req.text or "").strip()
+        inj = detect_prompt_injection(doc_text)
+        if inj.detected:
+            guardrails_hit.append("prompt_injection_detected")
+
         query = doc_text[:1500] if doc_text else f"{req.doc_name} lãi suất thả nổi phí phạt tất toán"
 
         kb_context, chunks = self.repository.retrieve_rules(query, top_k=5)
+        chunk_codes = [c.code for c in chunks]
         rag_refs = [f"{c.code}: {c.title}" for c in chunks]
 
         if llm_client.is_ready and doc_text:
             user_prompt = build_contract_trap_prompt(
                 doc_name=req.doc_name,
-                document_text=doc_text,
+                document_text=wrap_untrusted_user_content(doc_text, label="CONTRACT_DOCUMENT"),
                 kb_context=kb_context,
             )
             llm_result = llm_client.generate_structured(
@@ -53,11 +67,30 @@ class ContractRagService:
                 llm_result.doc_name = req.doc_name
                 if not llm_result.extracted_text:
                     llm_result.extracted_text = doc_text[:6000]
-                if not llm_result.rag_references:
-                    llm_result.rag_references = rag_refs
+                cite_check = validate_and_filter_citations(llm_result.rag_references or rag_refs)
+                if cite_check.invalid_references:
+                    guardrails_hit.append("citation_filtered")
+                llm_result.rag_references = cite_check.valid_references or rag_refs
+                telemetry.record(
+                    feature="contract_rag.analyze_document",
+                    model=llm_client.model,
+                    latency_ms=(time.perf_counter() - t0) * 1000,
+                    retrieved_chunk_ids=chunk_codes,
+                    guardrails_triggered=guardrails_hit,
+                )
                 return llm_result
 
-        return self._fallback_analyze(req.doc_name, doc_text, rag_refs)
+        res = self._fallback_analyze(req.doc_name, doc_text, rag_refs)
+        res.rag_references = validate_and_filter_citations(res.rag_references).valid_references
+        telemetry.record(
+            feature="contract_rag.analyze_document",
+            model="local-fallback",
+            latency_ms=(time.perf_counter() - t0) * 1000,
+            retrieved_chunk_ids=chunk_codes,
+            fallback_used=True,
+            guardrails_triggered=guardrails_hit,
+        )
+        return res
 
     def analyze_file(
         self,
