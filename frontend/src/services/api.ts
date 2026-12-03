@@ -40,10 +40,17 @@ const apiClient = axios.create({
   },
 });
 
-// Dọn sạch token cũ trong localStorage (nếu có) — phiên bảo mật giờ dùng HttpOnly Cookie chống XSS
-if (typeof window !== 'undefined') {
-  window.localStorage.removeItem('finguard_jwt');
-}
+// Tự động đính kèm JWT từ localStorage vào header Authorization (hỗ trợ cross-site Vercel -> Render)
+apiClient.interceptors.request.use((config) => {
+  if (typeof window !== 'undefined') {
+    const token = window.localStorage.getItem('finguard_jwt');
+    if (token) {
+      config.headers = config.headers ?? {};
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+  }
+  return config;
+});
 
 function buildDynamicMockScam(
   type: 'TEXT' | 'IMAGE' | 'URL',
@@ -534,9 +541,12 @@ export const apiService = {
     await apiClient.delete('/privacy/my-data');
   },
 
-  // 6. Xác thực tài khoản & Hồ sơ cá nhân (HttpOnly Session Cookie)
+  // 6. Xác thực tài khoản & Hồ sơ cá nhân (HttpOnly Session Cookie + Bearer Token)
   async login(email: string, password: string): Promise<{ user: { id: string; email: string; full_name: string }; token: string }> {
     const res = await apiClient.post('/auth/login', { email, password });
+    if (typeof window !== 'undefined' && res.data?.token) {
+      window.localStorage.setItem('finguard_jwt', res.data.token);
+    }
     return res.data;
   },
 
@@ -548,11 +558,17 @@ export const apiService = {
     safe_spending_limit?: number;
   }): Promise<{ user: { id: string; email: string; full_name: string }; token: string }> {
     const res = await apiClient.post('/auth/register', payload);
+    if (typeof window !== 'undefined' && res.data?.token) {
+      window.localStorage.setItem('finguard_jwt', res.data.token);
+    }
     return res.data;
   },
 
   async demoLogin(): Promise<{ user: { id: string; email: string; full_name: string }; token: string; is_demo?: boolean }> {
     const res = await apiClient.post('/auth/demo');
+    if (typeof window !== 'undefined' && res.data?.token) {
+      window.localStorage.setItem('finguard_jwt', res.data.token);
+    }
     return res.data;
   },
 

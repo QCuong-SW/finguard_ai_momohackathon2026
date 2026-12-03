@@ -17,7 +17,7 @@ function setSessionCookie(res: Response, token: string) {
   res.cookie(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     secure: isProd,
-    sameSite: 'lax',
+    sameSite: isProd ? 'none' : 'lax',
     path: '/',
     maxAge: COOKIE_MAX_AGE_MS,
   });
@@ -75,7 +75,7 @@ export class AuthController {
     res.clearCookie(SESSION_COOKIE_NAME, {
       httpOnly: true,
       secure: isProd,
-      sameSite: 'lax',
+      sameSite: isProd ? 'none' : 'lax',
       path: '/',
     });
     return { status: 'logged_out' };
