@@ -47,39 +47,6 @@ interface ScamScannerViewProps {
 
 const URL_ONLY_RE = /^https?:\/\/\S+$/i;
 
-const TRANSFER_SCENARIOS = [
-  {
-    id: 'scam_csgt',
-    label: 'Thử kịch bản lừa đảo: Nộp phạt nguội 2,5tr',
-    tone: 'danger' as const,
-    recipient: 'NGUYEN VAN X - MB BANK',
-    amount: '2500000',
-    category: 'Chuyển khoản',
-    content:
-      'Thông báo từ Cục CSGT: Phương tiện của bạn vi phạm phạt nguội. Vui lòng chuyển 2.500.000đ và xác minh tại https://csgt-phatnguoi-vn.xyz trong 2 giờ, nếu không sẽ bị khóa tài khoản ngân hàng.',
-  },
-  {
-    id: 'scam_momo',
-    label: 'Thử link giả: Nâng hạn mức ví 50tr',
-    tone: 'danger' as const,
-    recipient: 'HT NANG HAN MUC VI',
-    amount: '5500000',
-    category: 'Chuyển khoản',
-    content:
-      'Chúc mừng bạn đủ điều kiện nâng hạn mức ví lên 50 triệu. Truy cập https://momo-support-upgrade.xyz/xac-thuc-han-muc-50tr và nhập mã OTP để xác nhận ngay.',
-  },
-  {
-    id: 'safe_winmart',
-    label: 'Thử giao dịch an toàn: Mua đồ 450k',
-    tone: 'safe' as const,
-    recipient: 'Siêu thị WinMart',
-    amount: '450000',
-    category: 'Mua sắm',
-    content:
-      'Cảm ơn quý khách đã thanh toán hóa đơn 450.000đ tại Siêu thị WinMart. Hệ thống không yêu cầu cung cấp OTP hay truy cập đường link ngoài.',
-  },
-];
-
 export function ScamScannerView({
   latestScan,
   scanHistory,
@@ -189,22 +156,6 @@ export function ScamScannerView({
     } finally {
       setIsScanning(false);
     }
-  };
-
-  const handleApplyScenario = (s: (typeof TRANSFER_SCENARIOS)[number]) => {
-    setMode('TRANSFER');
-    setRecipient(s.recipient);
-    setAmount(s.amount);
-    setCategory(s.category);
-    setInputText(s.content);
-    setUploadedFileName(null);
-    setUploadedPreviewUrl(null);
-    void runCombinedShield({
-      rawContent: s.content,
-      txAmount: Number(s.amount),
-      txRecipient: s.recipient,
-      txCategory: s.category,
-    });
   };
 
   const handlePasteAndScan = async () => {
@@ -416,30 +367,6 @@ export function ScamScannerView({
           </button>
         </div>
       </div>
-
-      {/* 1-Click Scenario Chips for Instant End-to-End Demo */}
-      {mode === 'TRANSFER' && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-finguard-muted">
-            Thử nhanh luồng:
-          </span>
-          {TRANSFER_SCENARIOS.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              disabled={isScanning}
-              onClick={() => handleApplyScenario(s)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium transition-colors disabled:opacity-50 ${
-                s.tone === 'danger'
-                  ? 'border-finguard-alert/30 bg-finguard-alertWash/60 text-finguard-alert hover:bg-finguard-alertWash'
-                  : 'border-finguard-safe/30 bg-finguard-safeWash/60 text-finguard-safe hover:bg-finguard-safeWash'
-              }`}
-            >
-              <span>{s.label}</span>
-            </button>
-          ))}
-        </div>
-      )}
 
       {/* Unified Pre-Transfer Shield Form */}
       <section
