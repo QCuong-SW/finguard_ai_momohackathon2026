@@ -11,6 +11,7 @@ import { ScamScannerView } from '@/components/scam/ScamScannerView';
 import { FinanceRadarView } from '@/components/finance/FinanceRadarView';
 import { RagStudioView } from '@/components/rag/RagStudioView';
 import { AssistantIncidentView } from '@/components/assistant/AssistantIncidentView';
+import { FloatingAdvisorBot } from '@/components/assistant/FloatingAdvisorBot';
 import { PrivacySecurityView } from '@/components/privacy/PrivacySecurityView';
 import { SensitiveFieldProvider } from '@/components/privacy/SensitiveFieldContext';
 import { AuthModal } from '@/components/auth/AuthModal';
@@ -494,6 +495,10 @@ export default function FinGuardApp() {
           syncUserWorkspace();
           pushToast('success', `Xin chào, ${user.full_name}`, 'Đã đồng bộ dữ liệu theo tài khoản của bạn.');
         }}
+      />
+
+      <FloatingAdvisorBot
+        onOpenFullAdvisor={() => handleNavigate('RAG', 'ADVISOR')}
       />
 
       <ToastContainer

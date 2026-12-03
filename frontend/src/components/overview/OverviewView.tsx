@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import {
   FileSearch,
   Siren,
@@ -8,19 +8,13 @@ import {
   AlertTriangle,
   ShieldBan,
   CheckCircle2,
-  Send,
   ArrowRight,
   Upload,
 } from 'lucide-react';
-import { apiService } from '@/services/api';
 import { formatDateTimeVi, formatVnd } from '@/lib/format';
-import {
-  SensitiveValue,
-  useSensitiveFields,
-} from '@/components/privacy/SensitiveFieldContext';
+import { SensitiveValue } from '@/components/privacy/SensitiveFieldContext';
 import { GaugeMeter } from '@/components/scam/GaugeMeter';
 import { BurnRateBar } from '@/components/finance/BurnRateBar';
-import { AiThinkingIndicator } from '@/components/common/AiThinkingIndicator';
 import type {
   ActiveTab,
   FinancialHealthData,
@@ -45,51 +39,11 @@ export function OverviewView({
   onReportFraud,
   onFreezeCard,
 }: OverviewViewProps) {
-  const { globalMask } = useSensitiveFields();
-
-  const [quickQuestion, setQuickQuestion] = useState(
-    'Tháng này tôi có nên mua tai nghe 4,2 triệu không?'
-  );
-  const [quickAnswer, setQuickAnswer] = useState<string>(
-    'Nhập khoản dự định chi hoặc vay ở trên rồi bấm gửi để nhận đánh giá trực tiếp theo hạn mức cá nhân của bạn.'
-  );
-  const [asking, setAsking] = useState(false);
-
-  const displayedQuickAnswer = globalMask
-    ? quickAnswer.replace(
-        /\b\d{1,3}(?:[.,]\d{3})+(?:\s?(?:đ|VNĐ|VND))?/gi,
-        '•••••• đ'
-      )
-    : quickAnswer;
-
   const pendingAnomalies = financeData.recent_transactions.filter(
     (t) => t.is_anomaly && t.status !== 'VERIFIED'
   );
   const topAnomaly = pendingAnomalies[0] || null;
   const safetyScore = pendingAnomalies.length === 0 ? 94 : 85;
-
-  const handleQuickAsk = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!quickQuestion.trim() || asking) return;
-    setAsking(true);
-    try {
-      const numMatch = quickQuestion.match(/(\d+(?:[.,]\d+)?)\s*(tr|triệu)/i);
-      const parsedAmount = numMatch
-        ? Math.round(parseFloat(numMatch[1].replace(',', '.')) * 1000000)
-        : 4200000;
-      const res = await apiService.getAdvisorDecision({
-        proposed_action: 'SPENDING',
-        amount: parsedAmount,
-        category: 'Mua sắm / Điện tử',
-        notes: quickQuestion,
-      });
-      setQuickAnswer(
-        `${res.headline} ${res.personalized_analysis.current_budget_status}`
-      );
-    } finally {
-      setAsking(false);
-    }
-  };
 
   return (
     <div className="space-y-5">
@@ -317,62 +271,12 @@ export function OverviewView({
         </section>
       )}
 
-      {/* Lower Grid: Monthly Spending Pace + Quick Spending Advisor */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-7 min-w-0">
-          <BurnRateBar
-            burnRate={financeData.burn_rate}
-            spentThisMonth={financeData.spent_this_month}
-            monthlyBudget={financeData.monthly_budget}
-          />
-        </div>
-
-        <section className="lg:col-span-5 min-w-0 rounded-2xl bg-finguard-paper border border-finguard-border p-5 space-y-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-base font-semibold text-finguard-ink">
-              Hỏi nhanh cố vấn chi tiêu
-            </h3>
-            <button
-              type="button"
-              onClick={() => onNavigate('RAG', 'ADVISOR')}
-              className="text-xs font-semibold text-finguard-plum hover:underline shrink-0"
-            >
-              Mở cố vấn đầy đủ
-            </button>
-          </div>
-
-          <form onSubmit={handleQuickAsk} className="flex items-center gap-2">
-            <input
-              type="text"
-              value={quickQuestion}
-              onChange={(e) => setQuickQuestion(e.target.value)}
-              placeholder="Ví dụ: Có nên mua điện thoại 8 triệu không?"
-              className="flex-1 rounded-lg border border-finguard-border bg-finguard-canvas px-3 py-2 text-xs text-finguard-ink focus:outline-none focus:bg-finguard-paper focus:border-finguard-plum"
-            />
-            <button
-              type="submit"
-              disabled={asking}
-              className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-finguard-plum hover:bg-finguard-plumHover text-white disabled:opacity-50 shrink-0"
-              aria-label="Hỏi cố vấn"
-            >
-              <Send className="w-4 h-4" />
-            </button>
-          </form>
-
-          <div className="rounded-xl bg-finguard-canvas border border-finguard-border p-3.5 min-h-[60px] flex items-center">
-            {asking ? (
-              <AiThinkingIndicator
-                variant="bubble"
-                title="Cố vấn AI đang tính theo ví của bạn"
-              />
-            ) : (
-              <p className="animate-pop-in text-xs text-finguard-ink leading-relaxed">
-                {displayedQuickAnswer}
-              </p>
-            )}
-          </div>
-        </section>
-      </div>
+      {/* Monthly Spending Pace (Full Width — Quick Advisor now lives in Floating Bot) */}
+      <BurnRateBar
+        burnRate={financeData.burn_rate}
+        spentThisMonth={financeData.spent_this_month}
+        monthlyBudget={financeData.monthly_budget}
+      />
     </div>
   );
 }
