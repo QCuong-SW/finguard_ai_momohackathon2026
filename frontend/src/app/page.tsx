@@ -15,6 +15,7 @@ import { FloatingAdvisorBot } from '@/components/assistant/FloatingAdvisorBot';
 import { PrivacySecurityView } from '@/components/privacy/PrivacySecurityView';
 import { SensitiveFieldProvider } from '@/components/privacy/SensitiveFieldContext';
 import { AuthModal } from '@/components/auth/AuthModal';
+import { AuthScreen } from '@/components/auth/AuthScreen';
 import type {
   ActiveTab,
   AuditLogItem,
@@ -34,7 +35,10 @@ export default function FinGuardApp() {
 
   const [cardFrozen, setCardFrozen] = useState(false);
 
-  // Domain States
+  // Auth & Domain States
+  const [authStatus, setAuthStatus] = useState<
+    'CHECKING' | 'UNAUTHENTICATED' | 'AUTHENTICATED'
+  >('CHECKING');
   const [persona, setPersona] = useState(() => apiService.getPersona());
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [financeData, setFinanceData] = useState<FinancialHealthData>(
@@ -84,9 +88,6 @@ export default function FinGuardApp() {
   );
 
   const syncUserWorkspace = useCallback(async () => {
-    const ok = await apiService.ensureSession();
-    if (!ok) return;
-
     apiService
       .fetchPersonaFromServer()
       .then((serverPersona) => {
@@ -118,10 +119,33 @@ export default function FinGuardApp() {
       .catch(() => {});
   }, []);
 
-  // Sync financial health & security activity from service
+  // Check existing JWT session on load; show Login screen if unauthenticated
   useEffect(() => {
-    syncUserWorkspace();
+    let active = true;
+    apiService.checkSession().then((user) => {
+      if (!active) return;
+      if (user) {
+        setPersona((prev) => ({ ...prev, full_name: user.full_name }));
+        setAuthStatus('AUTHENTICATED');
+        void syncUserWorkspace();
+      } else {
+        setAuthStatus('UNAUTHENTICATED');
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [syncUserWorkspace]);
+
+  const handleLogout = useCallback(() => {
+    apiService.logout();
+    setLatestScan(null);
+    setScanHistory([]);
+    setActiveDoc(null);
+    setIncidentReport(null);
+    setActiveTab('OVERVIEW');
+    setAuthStatus('UNAUTHENTICATED');
+  }, []);
 
   const handleFieldToggle = useCallback(
     (fieldId: string, masked: boolean, label?: string) => {
@@ -378,6 +402,42 @@ export default function FinGuardApp() {
     (t) => t.is_anomaly && t.status !== 'VERIFIED'
   );
 
+  if (authStatus === 'CHECKING') {
+    return (
+      <div className="min-h-screen bg-finguard-canvas flex items-center justify-center p-6">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <div className="w-11 h-11 rounded-2xl bg-finguard-plum text-white flex items-center justify-center animate-pulse">
+            <span className="font-bold text-base">FG</span>
+          </div>
+          <p className="text-xs text-finguard-muted">
+            Đang kiểm tra phiên bảo mật FinGuard AI...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (authStatus === 'UNAUTHENTICATED') {
+    return (
+      <AuthScreen
+        onAuthSuccess={(user) => {
+          setPersona((prev) => ({ ...prev, full_name: user.full_name }));
+          setLatestScan(null);
+          setScanHistory([]);
+          setActiveDoc(null);
+          setIncidentReport(null);
+          setAuthStatus('AUTHENTICATED');
+          void syncUserWorkspace();
+          pushToast(
+            'success',
+            `Xin chào, ${user.full_name}`,
+            'Đã kết nối phiên bảo mật & đồng bộ dữ liệu từ máy chủ.'
+          );
+        }}
+      />
+    );
+  }
+
   return (
     <SensitiveFieldProvider
       onFieldToggle={handleFieldToggle}
@@ -389,6 +449,7 @@ export default function FinGuardApp() {
         anomalyCount={pendingAnomalyCount}
         persona={persona}
         onOpenAuth={() => setAuthModalOpen(true)}
+        onLogout={handleLogout}
       >
         <div key={activeTab} className="animate-fade-slide-up">
         {activeTab === 'OVERVIEW' && (

@@ -12,6 +12,7 @@ import {
   EyeOff,
   Bell,
   ShieldCheck,
+  LogOut,
 } from 'lucide-react';
 import { useSensitiveFields } from '@/components/privacy/SensitiveFieldContext';
 import type { ActiveTab, UserPersona } from '@/types/finguard';
@@ -22,6 +23,7 @@ interface AppShellProps {
   anomalyCount: number;
   persona: UserPersona;
   onOpenAuth?: () => void;
+  onLogout?: () => void;
   children: React.ReactNode;
 }
 
@@ -89,6 +91,7 @@ export function AppShell({
   anomalyCount,
   persona,
   onOpenAuth,
+  onLogout,
   children,
 }: AppShellProps) {
   const { globalMask, hasCustomOverrides, setAllMasked } = useSensitiveFields();
@@ -206,12 +209,12 @@ export function AppShell({
         </nav>
 
         {/* Persona & Shield Summary Footer */}
-        <div className="p-4 border-t border-finguard-border">
+        <div className="p-4 border-t border-finguard-border space-y-2">
           <button
             type="button"
             onClick={onOpenAuth}
             className="w-full text-left p-3 rounded-xl bg-finguard-canvas hover:bg-finguard-plumWash/40 border border-finguard-border transition-colors"
-            title="Chuyển tài khoản hoặc đăng nhập"
+            title="Chuyển tài khoản"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs text-finguard-muted whitespace-nowrap">
@@ -219,16 +222,27 @@ export function AppShell({
               </span>
               <span className="inline-flex items-center gap-1 text-xs font-medium text-finguard-safe whitespace-nowrap shrink-0">
                 <span className="w-1.5 h-1.5 rounded-full bg-finguard-safe shrink-0" />
-                Đăng nhập
+                Đổi tài khoản
               </span>
             </div>
-            <div className="text-sm font-semibold text-finguard-ink mt-1">
+            <div className="text-sm font-semibold text-finguard-ink mt-1 truncate">
               {persona.full_name}
             </div>
-            <div className="text-xs text-finguard-muted mt-0.5">
+            <div className="text-xs text-finguard-muted mt-0.5 truncate">
               Phong cách: {persona.risk_label}
             </div>
           </button>
+
+          {onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border border-finguard-border bg-finguard-paper hover:bg-finguard-alertWash hover:border-finguard-alert/30 hover:text-finguard-alert text-xs font-medium text-finguard-muted transition-colors"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Đăng xuất</span>
+            </button>
+          )}
         </div>
       </aside>
 

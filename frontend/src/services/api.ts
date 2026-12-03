@@ -538,6 +538,31 @@ export const apiService = {
     return res.data;
   },
 
+  async checkSession(): Promise<{
+    id: string;
+    email: string;
+    full_name: string;
+  } | null> {
+    if (runtimeUseMock) {
+      return {
+        id: 'mock_demo',
+        email: 'demo@finguard.vn',
+        full_name: mockLibrary.user_persona.full_name,
+      };
+    }
+    if (typeof window === 'undefined') return null;
+    const existing = window.localStorage.getItem('finguard_jwt');
+    if (!existing) return null;
+    try {
+      const res = await apiClient.get('/auth/me');
+      if (res.data?.id) return res.data;
+      return null;
+    } catch {
+      window.localStorage.removeItem('finguard_jwt');
+      return null;
+    }
+  },
+
   async ensureSession(): Promise<boolean> {
     if (runtimeUseMock || typeof window === 'undefined') return true;
     const existing = window.localStorage.getItem('finguard_jwt');

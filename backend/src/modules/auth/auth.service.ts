@@ -129,15 +129,16 @@ export class AuthService {
 
   async demoLogin(ipMasked?: string) {
     const demoEmail = MemoryStoreService.DEMO_EMAIL;
+    const demoPassword = process.env.DEMO_USER_PASSWORD || 'Demo@123456';
 
     if (this.userRepo && this.personaRepo) {
       let user = await this.userRepo.findOne({ where: { email: demoEmail } });
       if (!user) {
-        const hashedPassword = await bcrypt.hash(randomUUID(), 10);
+        const hashedPassword = await bcrypt.hash(demoPassword, 10);
         user = this.userRepo.create({
           email: demoEmail,
           password_hash: hashedPassword,
-          full_name: 'Nguyễn Minh Tuấn',
+          full_name: 'Nguyễn Minh Anh',
           phone_masked: '098****123',
         });
         user = await this.userRepo.save(user);
@@ -166,8 +167,8 @@ export class AuthService {
       memDemo = {
         id: MemoryStoreService.DEMO_USER_ID,
         email: demoEmail,
-        password_hash: await bcrypt.hash(randomUUID(), 10),
-        full_name: 'Nguyễn Minh Tuấn',
+        password_hash: await bcrypt.hash(demoPassword, 10),
+        full_name: 'Nguyễn Minh Anh',
         phone_masked: '098****123',
         created_at: new Date().toISOString(),
       };
