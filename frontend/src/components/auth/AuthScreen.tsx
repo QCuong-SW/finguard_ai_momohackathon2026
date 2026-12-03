@@ -156,9 +156,16 @@ export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
         </aside>
 
         {/* Right Auth Form Panel */}
-        <main className="lg:col-span-7 p-6 sm:p-9 flex flex-col justify-center">
+        <main className="lg:col-span-7 p-6 sm:p-9 flex flex-col justify-center overflow-hidden">
           <div className="w-full max-w-md mx-auto space-y-6">
-            <div>
+            <div
+              key={`heading-${mode}`}
+              className={
+                mode === 'REGISTER'
+                  ? 'animate-slide-from-right'
+                  : 'animate-slide-from-left'
+              }
+            >
               <h2 className="text-xl sm:text-2xl font-bold text-finguard-ink tracking-tight">
                 {mode === 'LOGIN'
                   ? 'Chào mừng trở lại'
@@ -171,17 +178,23 @@ export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
               </p>
             </div>
 
-            {/* Mode Switcher */}
-            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-finguard-canvas border border-finguard-border">
+            {/* Mode Switcher with Smooth Sliding Pill */}
+            <div className="relative grid grid-cols-2 p-1 rounded-xl bg-finguard-canvas border border-finguard-border">
+              <div
+                aria-hidden="true"
+                className={`pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-lg bg-finguard-paper shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  mode === 'REGISTER' ? 'translate-x-full' : 'translate-x-0'
+                }`}
+              />
               <button
                 type="button"
                 onClick={() => {
                   setMode('LOGIN');
                   setError(null);
                 }}
-                className={`py-2 rounded-lg text-xs font-semibold transition-all ${
+                className={`relative z-10 py-2 rounded-lg text-xs font-semibold transition-colors duration-200 ${
                   mode === 'LOGIN'
-                    ? 'bg-finguard-paper text-finguard-plum shadow-sm'
+                    ? 'text-finguard-plum'
                     : 'text-finguard-muted hover:text-finguard-ink'
                 }`}
               >
@@ -193,9 +206,9 @@ export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
                   setMode('REGISTER');
                   setError(null);
                 }}
-                className={`py-2 rounded-lg text-xs font-semibold transition-all ${
+                className={`relative z-10 py-2 rounded-lg text-xs font-semibold transition-colors duration-200 ${
                   mode === 'REGISTER'
-                    ? 'bg-finguard-paper text-finguard-plum shadow-sm'
+                    ? 'text-finguard-plum'
                     : 'text-finguard-muted hover:text-finguard-ink'
                 }`}
               >
@@ -203,7 +216,15 @@ export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form
+              key={`form-${mode}`}
+              onSubmit={handleSubmit}
+              className={`space-y-4 ${
+                mode === 'REGISTER'
+                  ? 'animate-slide-from-right'
+                  : 'animate-slide-from-left'
+              }`}
+            >
               {mode === 'REGISTER' && (
                 <div className="space-y-1">
                   <label className="text-xs font-medium text-finguard-ink">
