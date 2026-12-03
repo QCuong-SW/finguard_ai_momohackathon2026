@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
   UploadCloud,
   FileCheck2,
@@ -116,6 +116,32 @@ export function RagStudioView({
       setAnalyzing(false);
     }
   };
+
+  // Allow Ctrl+V to paste a contract screenshot or copied document directly
+  useEffect(() => {
+    const onWindowPaste = (e: ClipboardEvent) => {
+      if (analyzing || !e.clipboardData) return;
+      const files = e.clipboardData.files;
+      if (files && files.length > 0) {
+        const raw = files[0];
+        const file =
+          !raw.name || raw.name === 'image.png'
+            ? new File(
+                [raw],
+                `tai_lieu_dan_${Date.now().toString().slice(-4)}.${(
+                  raw.type.split('/')[1] || 'png'
+                ).replace('jpeg', 'jpg')}`,
+                { type: raw.type || 'image/png' }
+              )
+            : raw;
+        e.preventDefault();
+        void handleUploadRealFile(file);
+      }
+    };
+    window.addEventListener('paste', onWindowPaste);
+    return () => window.removeEventListener('paste', onWindowPaste);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [analyzing]);
 
   const handleAskAboutTrap = (trap: HiddenTrap) => {
     setQueuedQuestion(

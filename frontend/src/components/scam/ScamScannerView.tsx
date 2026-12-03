@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
   Search,
   FileWarning,
@@ -102,6 +102,7 @@ export function ScamScannerView({
     null
   );
   const [isScanning, setIsScanning] = useState(false);
+  const [isDragOver, setIsDragOver] = useState(false);
   const [confirmingTx, setConfirmingTx] = useState(false);
   const [transferDone, setTransferDone] = useState(false);
   const [advisorVerdict, setAdvisorVerdict] =
@@ -208,6 +209,29 @@ export function ScamScannerView({
 
   const handlePasteAndScan = async () => {
     try {
+      // Try reading copied image/file from clipboard first (screenshots, Copy Image)
+      if (navigator.clipboard && 'read' in navigator.clipboard) {
+        try {
+          const items = await navigator.clipboard.read();
+          for (const item of items) {
+            const imgType = item.types.find((t) => t.startsWith('image/'));
+            if (imgType) {
+              const blob = await item.getType(imgType);
+              const ext = imgType.split('/')[1] || 'png';
+              const pastedFile = new File(
+                [blob],
+                `anh_chup_${Date.now().toString().slice(-4)}.${ext}`,
+                { type: imgType }
+              );
+              await handleFileSelected(pastedFile);
+              return;
+            }
+          }
+        } catch {
+          // Fall through to readText if browser restricts clipboard.read()
+        }
+      }
+
       const clip = await navigator.clipboard.readText();
       if (clip.trim()) {
         setInputText(clip.trim());
@@ -219,15 +243,67 @@ export function ScamScannerView({
         });
       } else {
         setErrorMsg(
-          'Bộ nhớ tạm đang trống. Bạn hãy sao chép tin nhắn rồi bấm lại.'
+          'Bộ nhớ tạm đang trống. Bạn hãy sao chép tin nhắn, link hoặc ảnh chụp rồi bấm Ctrl+V.'
         );
       }
     } catch {
       setErrorMsg(
-        'Trình duyệt chưa cấp quyền dán nhanh — bạn có thể bấm Ctrl+V vào ô bên trên.'
+        'Trình duyệt chưa cấp quyền đọc bộ nhớ tạm — bạn chỉ cần bấm Ctrl+V trực tiếp vào ô bên trên để dán chữ hoặc ảnh.'
       );
     }
   };
+
+  const extractFileFromClipboard = (
+    clipboardData: DataTransfer | null
+  ): File | null => {
+    if (!clipboardData) return null;
+    if (clipboardData.files && clipboardData.files.length > 0) {
+      const f = clipboardData.files[0];
+      if (!f.name || f.name === 'image.png') {
+        const ext = (f.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
+        return new File(
+          [f],
+          `anh_dan_${Date.now().toString().slice(-4)}.${ext}`,
+          { type: f.type || 'image/png' }
+        );
+      }
+      return f;
+    }
+    if (clipboardData.items) {
+      for (let i = 0; i < clipboardData.items.length; i++) {
+        const item = clipboardData.items[i];
+        if (item.kind === 'file') {
+          const f = item.getAsFile();
+          if (f) {
+            const ext = (f.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
+            return new File(
+              [f],
+              f.name && f.name !== 'image.png'
+                ? f.name
+                : `anh_dan_${Date.now().toString().slice(-4)}.${ext}`,
+              { type: f.type || 'image/png' }
+            );
+          }
+        }
+      }
+    }
+    return null;
+  };
+
+  // Allow Ctrl+V image/document paste anywhere on this screen
+  useEffect(() => {
+    const onWindowPaste = (e: ClipboardEvent) => {
+      if (isScanning) return;
+      const file = extractFileFromClipboard(e.clipboardData);
+      if (file) {
+        e.preventDefault();
+        void handleFileSelected(file);
+      }
+    };
+    window.addEventListener('paste', onWindowPaste);
+    return () => window.removeEventListener('paste', onWindowPaste);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isScanning, recipient]);
 
   const handleFileSelected = async (file: File) => {
     setUploadedFileName(file.name);
@@ -367,13 +443,22 @@ export function ScamScannerView({
 
       {/* Unified Pre-Transfer Shield Form */}
       <section
-        onDragOver={(e) => e.preventDefault()}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setIsDragOver(true);
+        }}
+        onDragLeave={() => setIsDragOver(false)}
         onDrop={(e) => {
           e.preventDefault();
+          setIsDragOver(false);
           const f = e.dataTransfer.files?.[0];
           if (f) void handleFileSelected(f);
         }}
-        className="rounded-2xl bg-finguard-paper border border-finguard-border p-4 sm:p-5 space-y-4"
+        className={`rounded-2xl bg-finguard-paper border p-4 sm:p-5 space-y-4 transition-colors ${
+          isDragOver
+            ? 'border-finguard-plum border-dashed bg-finguard-plumWash/25'
+            : 'border-finguard-border'
+        }`}
       >
         {mode === 'TRANSFER' && (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -445,7 +530,15 @@ export function ScamScannerView({
                   });
                 }
               }}
-              placeholder="Dán tin nhắn Zalo/SMS, đường link lạ hoặc kéo thả ảnh chụp màn hình vào đây..."
+              onPaste={(e) => {
+                const pastedFile = extractFileFromClipboard(e.clipboardData);
+                if (pastedFile) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  void handleFileSelected(pastedFile);
+                }
+              }}
+              placeholder="Dán tin nhắn Zalo/SMS, đường link lạ, nhấn Ctrl+V để dán thẳng ảnh chụp / tài liệu hoặc kéo thả tệp vào đây..."
               className="w-full rounded-xl border border-finguard-border bg-finguard-canvas px-4 py-3 pr-10 text-sm text-finguard-ink placeholder:text-finguard-muted/70 focus:outline-none focus:bg-finguard-paper focus:border-finguard-plum focus:ring-2 focus:ring-finguard-plum/15 transition leading-relaxed"
             />
             {inputText && (
