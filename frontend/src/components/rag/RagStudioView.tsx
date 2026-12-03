@@ -138,7 +138,7 @@ export function RagStudioView({
         <div>
           <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-finguard-plum mb-1">
             <ShieldCheck className="w-3.5 h-3.5" />
-            <span>Luồng 2 · Bảo vệ trước khi ký hợp đồng / vay / mua lớn</span>
+            <span>Bảo vệ trước khi ký hợp đồng / vay / mua lớn</span>
           </div>
           <h1 className="text-xl sm:text-2xl font-bold text-finguard-ink tracking-tight">
             Kiểm tra hợp đồng &amp; Cố vấn khả năng chi trả

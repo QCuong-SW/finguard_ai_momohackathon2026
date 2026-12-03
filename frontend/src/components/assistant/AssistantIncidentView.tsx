@@ -68,7 +68,7 @@ export function AssistantIncidentView({
       <div className="no-print">
         <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-finguard-alert mb-1">
           <Siren className="w-3.5 h-3.5" />
-          <span>Luồng 3 · Ứng cứu khẩn cấp khi phát hiện giao dịch lạ / lừa đảo</span>
+          <span>Ứng cứu khẩn cấp khi phát hiện giao dịch lạ / lừa đảo</span>
         </div>
         <h1 className="text-xl sm:text-2xl font-bold text-finguard-ink tracking-tight">
           Ứng cứu khẩn cấp &amp; Hồ sơ trình báo sự cố
@@ -151,7 +151,7 @@ export function AssistantIncidentView({
                   Bước 2: Bằng chứng đã gom ({evidenceCount})
                 </h2>
                 <p className="text-xs text-finguard-muted">
-                  Tự động đồng bộ từ Luồng 1 và Radar giao dịch.
+                  Tự động đồng bộ từ Quét rủi ro và Radar giao dịch.
                 </p>
               </div>
             </div>

@@ -174,7 +174,7 @@ export function OverviewView({
                   <ShieldAlert className="w-5 h-5" />
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-finguard-plumWash text-finguard-plum text-[10px] font-bold uppercase">
-                  Luồng 1 · Trước khi trả tiền
+                  Trước khi trả tiền
                 </span>
               </div>
               <h3 className="text-base font-bold text-finguard-ink group-hover:text-finguard-plum transition-colors">
@@ -202,7 +202,7 @@ export function OverviewView({
                   <FileSearch className="w-5 h-5" />
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-finguard-safeWash text-finguard-safe text-[10px] font-bold uppercase">
-                  Luồng 2 · Trước khi ký / vay
+                  Trước khi ký / vay
                 </span>
               </div>
               <h3 className="text-base font-bold text-finguard-ink group-hover:text-finguard-safe transition-colors">
@@ -230,7 +230,7 @@ export function OverviewView({
                   <Siren className="w-5 h-5" />
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-finguard-alertWash text-finguard-alert text-[10px] font-bold uppercase">
-                  Luồng 3 · Ứng cứu khẩn cấp
+                  Ứng cứu khẩn cấp
                 </span>
               </div>
               <h3 className="text-base font-bold text-finguard-ink group-hover:text-finguard-alert transition-colors">
