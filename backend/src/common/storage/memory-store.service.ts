@@ -78,6 +78,7 @@ export interface StoredIncident {
 
 export interface StoredAuditLog {
   id: string;
+  user_id?: string | null;
   action: 'LOGIN' | 'SCAN' | 'EXPORT' | 'DATA_DELETE' | 'PII_MASK';
   detail: string;
   ip_address_masked: string;
@@ -104,11 +105,15 @@ export class MemoryStoreService {
 
   users: StoredUser[] = [];
   persona!: StoredUserPersona;
+  personasByUser = new Map<string, StoredUserPersona>();
   transactions: StoredTransaction[] = [];
   scamScans: StoredScamScan[] = [];
   documents: StoredDocument[] = [];
   incidents: StoredIncident[] = [];
   auditLogs: StoredAuditLog[] = [];
+
+  static readonly DEMO_USER_ID = '00000000-0000-4000-8000-000000000001';
+  static readonly DEMO_EMAIL = 'demo@finguard.ai';
 
   constructor() {
     this.seedDefaults();
@@ -278,6 +283,7 @@ export class MemoryStoreService {
     this.auditLogs = [
       {
         id: 'aud_01',
+        user_id: defaultUserId,
         action: 'PII_MASK',
         detail: 'Tự động che 1 số điện thoại và 1 số tài khoản trước khi gửi AI phân tích',
         ip_address_masked: '14.161.***.42',
@@ -285,6 +291,7 @@ export class MemoryStoreService {
       },
       {
         id: 'aud_02',
+        user_id: defaultUserId,
         action: 'SCAN',
         detail: 'Hoàn tất phân tích XAI tin nhắn giả mạo CSGT (Điểm rủi ro: 92/100)',
         ip_address_masked: '14.161.***.42',
@@ -292,6 +299,7 @@ export class MemoryStoreService {
       },
       {
         id: 'aud_03',
+        user_id: defaultUserId,
         action: 'EXPORT',
         detail: 'Đóng gói hồ sơ sự cố INC-20261124-998 sẵn sàng trình báo',
         ip_address_masked: '14.161.***.42',
@@ -299,6 +307,7 @@ export class MemoryStoreService {
       },
       {
         id: 'aud_04',
+        user_id: defaultUserId,
         action: 'LOGIN',
         detail: 'Đăng nhập phiên bảo mật bằng JWT token',
         ip_address_masked: '14.161.***.42',
@@ -306,13 +315,93 @@ export class MemoryStoreService {
       },
     ];
 
+    this.personasByUser.clear();
+    this.personasByUser.set(defaultUserId, this.persona);
+
     this.logger.log('Đã khởi tạo dữ liệu seed chuẩn Mock cho FinGuard MemoryStore');
+  }
+
+  getPersonaForUser(userId?: string | null): StoredUserPersona {
+    if (!userId) return this.persona;
+    const existing = this.personasByUser.get(userId);
+    if (existing) return existing;
+
+    const user = this.users.find((u) => u.id === userId);
+    const created: StoredUserPersona = {
+      id: `persona_${userId.slice(0, 8)}`,
+      user_id: userId,
+      full_name: user?.full_name || 'Người dùng FinGuard',
+      masked_phone: user?.phone_masked || '098****123',
+      unmasked_phone: '0987 654 123',
+      masked_account: '1029 **** **** 8842',
+      unmasked_account: '1029 3847 5612 8842',
+      monthly_income: 15_000_000,
+      monthly_budget: 10_000_000,
+      safe_spending_limit: 5_000_000,
+      risk_appetite: 'MODERATE',
+      risk_label: 'Thận trọng vừa phải',
+      emergency_fund: 15_000_000,
+      balance: 20_000_000,
+      spending_habits: [
+        { category: 'Tiền nhà & Hóa đơn', amount: 4_500_000, share: 30 },
+        { category: 'Ăn uống & Sinh hoạt', amount: 3_750_000, share: 25 },
+        { category: 'Tiết kiệm & Dự phòng', amount: 3_000_000, share: 20 },
+      ],
+    };
+    this.personasByUser.set(userId, created);
+    return created;
+  }
+
+  updatePersonaForUser(
+    userId: string,
+    patch: {
+      full_name?: string;
+      monthly_income?: number;
+      safe_spending_limit?: number;
+      risk_appetite?: 'LOW' | 'MODERATE' | 'HIGH';
+      emergency_fund_months?: number;
+      spending_habits?: any[];
+    },
+  ): StoredUserPersona {
+    const riskLabels: Record<string, string> = {
+      LOW: 'An toàn tối đa',
+      MODERATE: 'Thận trọng vừa phải',
+      HIGH: 'Chủ động tăng trưởng',
+    };
+    const p = this.getPersonaForUser(userId);
+    if (patch.full_name?.trim()) p.full_name = patch.full_name.trim();
+    if (patch.monthly_income !== undefined) {
+      p.monthly_income = patch.monthly_income;
+      p.monthly_budget = Math.round(patch.monthly_income * 0.7);
+    }
+    if (patch.safe_spending_limit !== undefined) p.safe_spending_limit = patch.safe_spending_limit;
+    if (patch.risk_appetite) {
+      p.risk_appetite = patch.risk_appetite;
+      p.risk_label = riskLabels[patch.risk_appetite] || p.risk_label;
+    }
+    if (patch.emergency_fund_months !== undefined) {
+      p.emergency_fund = Math.round(p.monthly_income * 0.5 * patch.emergency_fund_months);
+    }
+    if (patch.spending_habits && patch.spending_habits.length > 0) {
+      p.spending_habits = patch.spending_habits.map((h) =>
+        typeof h === 'object' && h !== null && 'category' in h
+          ? h
+          : {
+              category: String(h),
+              amount: Math.round(p.monthly_income / patch.spending_habits!.length),
+              share: Math.round(100 / patch.spending_habits!.length),
+            },
+      );
+    }
+    this.personasByUser.set(userId, p);
+    return p;
   }
 
   addAuditLog(
     action: StoredAuditLog['action'],
     detail: string,
     ipMasked = '14.161.***.42',
+    userId?: string | null,
   ): StoredAuditLog {
     const now = new Date();
     const formatted = now.toLocaleString('vi-VN', {
@@ -324,30 +413,64 @@ export class MemoryStoreService {
     });
     const entry: StoredAuditLog = {
       id: `aud_${randomUUID().slice(0, 8)}`,
+      user_id: userId || MemoryStoreService.DEMO_USER_ID,
       action,
       detail,
       ip_address_masked: ipMasked,
       created_at: formatted,
     };
     this.auditLogs.unshift(entry);
-    if (this.auditLogs.length > 50) {
-      this.auditLogs.length = 50;
+    if (this.auditLogs.length > 200) {
+      this.auditLogs.length = 200;
     }
     return entry;
   }
 
-  clearUserData(): { deleted_scans: number; deleted_documents: number; deleted_incidents: number } {
+  clearUserData(userId?: string): {
+    deleted_scans: number;
+    deleted_documents: number;
+    deleted_incidents: number;
+    deleted_transactions: number;
+  } {
+    if (!userId) {
+      const counts = {
+        deleted_scans: this.scamScans.length,
+        deleted_documents: this.documents.length,
+        deleted_incidents: this.incidents.length,
+        deleted_transactions: this.transactions.length,
+      };
+      this.scamScans = [];
+      this.documents = [];
+      this.incidents = [];
+      this.transactions = [];
+      this.addAuditLog(
+        'DATA_DELETE',
+        `Người dùng yêu cầu xóa toàn bộ dữ liệu lịch sử (${counts.deleted_scans} lượt quét, ${counts.deleted_documents} tài liệu, ${counts.deleted_incidents} hồ sơ sự cố)`,
+      );
+      return counts;
+    }
+
+    const beforeScans = this.scamScans.length;
+    const beforeDocs = this.documents.length;
+    const beforeInc = this.incidents.length;
+    const beforeTx = this.transactions.length;
+
+    this.scamScans = this.scamScans.filter((s) => s.user_id !== userId);
+    this.documents = this.documents.filter((d) => d.user_id !== userId);
+    this.incidents = this.incidents.filter((i) => i.user_id !== userId);
+    this.transactions = this.transactions.filter((t) => t.user_id !== userId);
+
     const counts = {
-      deleted_scans: this.scamScans.length,
-      deleted_documents: this.documents.length,
-      deleted_incidents: this.incidents.length,
+      deleted_scans: beforeScans - this.scamScans.length,
+      deleted_documents: beforeDocs - this.documents.length,
+      deleted_incidents: beforeInc - this.incidents.length,
+      deleted_transactions: beforeTx - this.transactions.length,
     };
-    this.scamScans = [];
-    this.documents = [];
-    this.incidents = [];
     this.addAuditLog(
       'DATA_DELETE',
-      `Người dùng yêu cầu xóa toàn bộ dữ liệu lịch sử (${counts.deleted_scans} lượt quét, ${counts.deleted_documents} tài liệu, ${counts.deleted_incidents} hồ sơ sự cố)`,
+      `Người dùng yêu cầu xóa toàn bộ dữ liệu cá nhân (${counts.deleted_scans} lượt quét, ${counts.deleted_documents} tài liệu, ${counts.deleted_incidents} hồ sơ sự cố, ${counts.deleted_transactions} giao dịch)`,
+      '14.161.***.42',
+      userId,
     );
     return counts;
   }

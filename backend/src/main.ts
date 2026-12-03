@@ -1,22 +1,43 @@
 import { NestFactory } from '@nestjs/core';
-import { ValidationPipe } from '@nestjs/common';
+import { Logger, ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+import helmet from 'helmet';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
+  const logger = new Logger('Bootstrap');
   const app = await NestFactory.create(AppModule);
+  const isProd = process.env.NODE_ENV === 'production';
 
-  // Bật CORS cho Frontend Next.js
+  // HTTP Security Headers
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+    }),
+  );
+
+  // Strict CORS whitelist (không mở wildcard '*' kèm credentials trên Production)
+  const corsOriginsRaw =
+    process.env.CORS_ORIGINS || 'http://localhost:3000,http://127.0.0.1:3000';
+  const allowedOrigins = corsOriginsRaw
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+
   app.enableCors({
-    origin: '*',
-    methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error(`Origin ${origin} không nằm trong danh sách CORS cho phép`), false);
+    },
+    methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
     credentials: true,
+    exposedHeaders: ['Content-Disposition'],
   });
 
-  // Global prefix cho API
   app.setGlobalPrefix('api/v1');
 
-  // Validation pipe tự động kiểm tra DTO
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -25,19 +46,26 @@ async function bootstrap() {
     }),
   );
 
-  // Cấu hình Swagger API Documentation
-  const config = new DocumentBuilder()
-    .setTitle('FinGuard AI API Documentation')
-    .setDescription('Backend REST API cho hệ thống Trợ lý Tài chính & Chống Lừa Đảo FinGuard AI')
-    .setVersion('1.0')
-    .addBearerAuth()
-    .build();
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api/docs', app, document);
+  // Tắt Swagger trên Production trừ khi bật rõ ENABLE_SWAGGER=true
+  if (!isProd || process.env.ENABLE_SWAGGER === 'true') {
+    const config = new DocumentBuilder()
+      .setTitle('FinGuard AI API Documentation')
+      .setDescription('Backend REST API cho hệ thống Trợ lý Tài chính & Chống Lừa Đảo FinGuard AI')
+      .setVersion('1.1')
+      .addBearerAuth()
+      .build();
+    const document = SwaggerModule.createDocument(app, config);
+    SwaggerModule.setup('api/docs', app, document);
+  }
 
-  const port = process.env.BACKEND_PORT || 4000;
-  await app.listen(port);
-  console.log(`🛡️ FinGuard Backend running at: http://localhost:${port}/api/v1`);
-  console.log(`📚 Swagger Docs available at: http://localhost:${port}/api/docs`);
+  // Graceful Shutdown khi deploy rolling update / restart container
+  app.enableShutdownHooks();
+
+  const port = Number(process.env.BACKEND_PORT || 4000);
+  await app.listen(port, '0.0.0.0');
+  logger.log(`FinGuard Backend running at http://0.0.0.0:${port}/api/v1 (env=${process.env.NODE_ENV || 'development'})`);
+  if (!isProd || process.env.ENABLE_SWAGGER === 'true') {
+    logger.log(`Swagger Docs available at http://localhost:${port}/api/docs`);
+  }
 }
 bootstrap();

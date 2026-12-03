@@ -1,26 +1,25 @@
-import { Controller, Get } from '@nestjs/common';
-import { ApiTags, ApiOperation } from '@nestjs/swagger';
-import { MemoryStoreService } from '../../common/storage/memory-store.service';
+import { Body, Controller, Get, Patch } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { UsersService } from './users.service';
+import { UpdatePersonaDto } from './dto/update-persona.dto';
+import { CurrentUser } from '../../common/auth/current-user.decorator';
+import { JwtPayload } from '../../common/auth/auth.types';
 
 @ApiTags('Users & Persona')
+@ApiBearerAuth()
 @Controller('users')
 export class UsersController {
-  constructor(private readonly memoryStore: MemoryStoreService) {}
+  constructor(private readonly usersService: UsersService) {}
 
   @Get('persona')
-  @ApiOperation({ summary: 'Lấy hồ sơ đặc trưng tài chính User Persona' })
-  getPersona() {
-    const p = this.memoryStore.persona;
-    return {
-      full_name: p.full_name,
-      masked_phone: p.masked_phone,
-      masked_account: p.masked_account,
-      monthly_income: p.monthly_income,
-      safe_spending_limit: p.safe_spending_limit,
-      risk_appetite: p.risk_appetite,
-      risk_label: p.risk_label,
-      emergency_fund: p.emergency_fund,
-      spending_habits: p.spending_habits,
-    };
+  @ApiOperation({ summary: 'Lấy hồ sơ tài chính cá nhân (User Persona) của tài khoản đang đăng nhập' })
+  getPersona(@CurrentUser() user: JwtPayload) {
+    return this.usersService.getPersona(user.sub);
+  }
+
+  @Patch('persona')
+  @ApiOperation({ summary: 'Cập nhật hồ sơ tài chính cá nhân (thu nhập, hạn mức chi, quỹ dự phòng)' })
+  updatePersona(@CurrentUser() user: JwtPayload, @Body() body: UpdatePersonaDto) {
+    return this.usersService.updatePersona(user.sub, body);
   }
 }

@@ -1,0 +1,127 @@
+# FinGuard AI — Production Stack cho AWS EC2 + AWS RDS PostgreSQL 17 + Caddy HTTPS
+# Chạy trên EC2: docker compose -f docker-compose.prod.yml --env-file .env.production up -d
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    container_name: finguard_caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:-:80}
+    volumes:
+      - ./deploy/aws/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    networks:
+      - finguard_private
+
+  ai_engine:
+    image: ${ECR_REGISTRY:+${ECR_REGISTRY}/}finguard-ai-engine:${IMAGE_TAG:-latest}
+    build:
+      context: ./ai_engine
+      dockerfile: Dockerfile
+    container_name: finguard_ai_engine
+    restart: unless-stopped
+    # Không expose port 8000 ra ngoài Internet — chỉ Backend gọi nội bộ kèm X-Internal-Api-Key
+    expose:
+      - "8000"
+    environment:
+      AI_ENGINE_PORT: "8000"
+      GEMINI_API_KEY: ${GEMINI_API_KEY:?GEMINI_API_KEY is required}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?INTERNAL_API_KEY is required}
+      AI_CORS_ORIGINS: "http://backend:4000"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    networks:
+      - finguard_private
+
+  backend:
+    image: ${ECR_REGISTRY:+${ECR_REGISTRY}/}finguard-backend:${IMAGE_TAG:-latest}
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: finguard_backend
+    restart: unless-stopped
+    expose:
+      - "4000"
+    environment:
+      NODE_ENV: production
+      BACKEND_PORT: "4000"
+      STORAGE_MODE: postgres
+      RUN_MIGRATIONS: "true"
+      ALLOW_MOCK_FALLBACK: "false"
+      ENABLE_SWAGGER: "false"
+      CORS_ORIGINS: ${CORS_ORIGINS:?CORS_ORIGINS is required}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?INTERNAL_API_KEY is required}
+      RATE_LIMIT_TTL_MS: ${RATE_LIMIT_TTL_MS:-60000}
+      RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-60}
+      AI_ENGINE_URL: http://ai_engine:8000
+      POSTGRES_HOST: ${POSTGRES_HOST:?POSTGRES_HOST is required}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:-finguard_db}
+      POSTGRES_SSL: ${POSTGRES_SSL:-true}
+      POSTGRES_SSL_REJECT_UNAUTHORIZED: ${POSTGRES_SSL_REJECT_UNAUTHORIZED:-false}
+    depends_on:
+      ai_engine:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    networks:
+      - finguard_private
+
+  frontend:
+    image: ${ECR_REGISTRY:+${ECR_REGISTRY}/}finguard-frontend:${IMAGE_TAG:-latest}
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-/api/v1}
+        NEXT_PUBLIC_USE_MOCK: "false"
+    container_name: finguard_frontend
+    restart: unless-stopped
+    expose:
+      - "3000"
+    environment:
+      NODE_ENV: production
+    depends_on:
+      backend:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    networks:
+      - finguard_private
+
+volumes:
+  caddy_data:
+  caddy_config:
+
+networks:
+  finguard_private:
+    driver: bridge

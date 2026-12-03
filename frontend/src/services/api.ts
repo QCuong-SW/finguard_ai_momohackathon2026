@@ -460,6 +460,14 @@ export const apiService = {
     return response.data;
   },
 
+  async downloadIncidentPdf(incidentCode: string): Promise<Blob> {
+    const response = await apiClient.get(
+      `/incidents/${encodeURIComponent(incidentCode)}/download-pdf`,
+      { responseType: 'blob', timeout: 30000 }
+    );
+    return response.data as Blob;
+  },
+
   async updateTransactionStatus(
     txId: string,
     status: 'PENDING_REVIEW' | 'VERIFIED' | 'REPORTED'
@@ -479,5 +487,77 @@ export const apiService = {
   async wipeMyData(): Promise<void> {
     if (runtimeUseMock) return;
     await apiClient.delete('/privacy/my-data');
+  },
+
+  // 6. Xác thực tài khoản & Hồ sơ cá nhân (JWT Auth)
+  async login(email: string, password: string): Promise<{ user: { id: string; email: string; full_name: string }; token: string }> {
+    const res = await apiClient.post('/auth/login', { email, password });
+    if (typeof window !== 'undefined' && res.data?.token) {
+      window.localStorage.setItem('finguard_jwt', res.data.token);
+    }
+    return res.data;
+  },
+
+  async register(payload: {
+    email: string;
+    password: string;
+    full_name?: string;
+    monthly_income?: number;
+    safe_spending_limit?: number;
+  }): Promise<{ user: { id: string; email: string; full_name: string }; token: string }> {
+    const res = await apiClient.post('/auth/register', payload);
+    if (typeof window !== 'undefined' && res.data?.token) {
+      window.localStorage.setItem('finguard_jwt', res.data.token);
+    }
+    return res.data;
+  },
+
+  async demoLogin(): Promise<{ user: { id: string; email: string; full_name: string }; token: string; is_demo?: boolean }> {
+    const res = await apiClient.post('/auth/demo');
+    if (typeof window !== 'undefined' && res.data?.token) {
+      window.localStorage.setItem('finguard_jwt', res.data.token);
+    }
+    return res.data;
+  },
+
+  async ensureSession(): Promise<boolean> {
+    if (runtimeUseMock || typeof window === 'undefined') return true;
+    const existing = window.localStorage.getItem('finguard_jwt');
+    if (existing) {
+      try {
+        await apiClient.get('/auth/me');
+        return true;
+      } catch {
+        window.localStorage.removeItem('finguard_jwt');
+      }
+    }
+    try {
+      await this.demoLogin();
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  logout(): void {
+    if (typeof window !== 'undefined') {
+      window.localStorage.removeItem('finguard_jwt');
+    }
+  },
+
+  async fetchPersonaFromServer(): Promise<Partial<UserPersona> | null> {
+    if (runtimeUseMock) return null;
+    const res = await apiClient.get('/users/persona');
+    return res.data;
+  },
+
+  async updatePersona(payload: {
+    full_name?: string;
+    monthly_income?: number;
+    safe_spending_limit?: number;
+    risk_appetite?: 'LOW' | 'MODERATE' | 'HIGH';
+  }): Promise<Partial<UserPersona>> {
+    const res = await apiClient.patch('/users/persona', payload);
+    return res.data;
   },
 };

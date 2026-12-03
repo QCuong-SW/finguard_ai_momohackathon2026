@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { randomUUID } from 'crypto';
@@ -12,12 +12,10 @@ import {
   UpdateTransactionStatusDto,
 } from './dto/finance.dto';
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 @Injectable()
 export class FinanceService {
-  // Base đã tiêu đầu tháng trong mock (để các giao dịch mới cộng dồn chính xác)
-  private readonly baseSpentSeed = 7_200_000;
-  private addedSpentDelta = 0;
-
   constructor(
     @Optional()
     @InjectRepository(Transaction)
@@ -29,40 +27,93 @@ export class FinanceService {
     private readonly memoryStore: MemoryStoreService,
   ) {}
 
-  async getTransactions(userId?: string) {
+  async getTransactions(userId: string, page = 1, limit = 50) {
+    const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 200);
+    const safePage = Math.max(Number(page) || 1, 1);
+
     if (this.txRepo) {
-      const rows = userId
-        ? await this.txRepo.find({ where: { user_id: userId }, order: { transaction_time: 'DESC' } })
-        : await this.txRepo.find({ order: { transaction_time: 'DESC' }, take: 50 });
-      if (rows.length > 0) {
-        return rows.map((r) => ({
-          id: r.id,
-          amount: Number(r.amount),
-          category: r.category,
-          recipient: r.recipient || 'Không rõ',
-          timestamp: r.transaction_time?.toISOString() || new Date().toISOString(),
-          is_anomaly: r.is_anomaly,
-          anomaly_reason: r.anomaly_reason,
-          status: r.is_anomaly ? 'PENDING_REVIEW' : 'VERIFIED',
-        }));
-      }
+      const rows = await this.txRepo.find({
+        where: { user_id: userId },
+        order: { transaction_time: 'DESC' },
+        skip: (safePage - 1) * safeLimit,
+        take: safeLimit,
+      });
+      return rows.map((r) => ({
+        id: r.id,
+        amount: Number(r.amount),
+        category: r.category,
+        recipient: r.recipient || 'Không rõ',
+        timestamp: r.transaction_time?.toISOString() || new Date().toISOString(),
+        is_anomaly: r.is_anomaly,
+        anomaly_reason: r.anomaly_reason || null,
+        status: (r.status as 'PENDING_REVIEW' | 'VERIFIED' | 'REPORTED') || (r.is_anomaly ? 'PENDING_REVIEW' : 'VERIFIED'),
+      }));
     }
-    return this.memoryStore.transactions;
+
+    const filtered = this.memoryStore.transactions.filter((t) => t.user_id === userId);
+    const start = (safePage - 1) * safeLimit;
+    return filtered.slice(start, start + safeLimit);
   }
 
-  async addTransaction(dto: CreateTransactionDto) {
-    const persona = this.memoryStore.persona;
+  private async resolveSafeSpendingLimit(userId: string): Promise<{
+    monthlyIncome: number;
+    monthlyBudget: number;
+    safeSpendingLimit: number;
+    riskAppetite: string;
+    emergencyFundMonths: number;
+    balance: number;
+  }> {
+    if (this.personaRepo) {
+      const dbPersona = await this.personaRepo.findOne({ where: { user_id: userId } });
+      if (dbPersona) {
+        const monthlyIncome = Number(dbPersona.monthly_income || 15_000_000);
+        const safeSpendingLimit = Number(dbPersona.safe_spending_limit || 5_000_000);
+        const monthlyBudget = Math.max(Math.round(monthlyIncome * 0.7), 1_000_000);
+        return {
+          monthlyIncome,
+          monthlyBudget,
+          safeSpendingLimit,
+          riskAppetite: dbPersona.risk_appetite || 'MODERATE',
+          emergencyFundMonths: Number(dbPersona.emergency_fund_months || 3),
+          balance: monthlyIncome,
+        };
+      }
+    }
+
+    const p = this.memoryStore.getPersonaForUser(userId);
+    return {
+      monthlyIncome: p.monthly_income,
+      monthlyBudget: p.monthly_budget || Math.round(p.monthly_income * 0.7),
+      safeSpendingLimit: p.safe_spending_limit,
+      riskAppetite: p.risk_appetite,
+      emergencyFundMonths: Math.max(1, Math.round(p.emergency_fund / Math.max(1, p.monthly_income * 0.5))),
+      balance: p.balance,
+    };
+  }
+
+  async addTransaction(dto: CreateTransactionDto, userId: string) {
+    const persona = await this.resolveSafeSpendingLimit(userId);
     const hour = new Date().getHours();
-    const sameRecipientCount = this.memoryStore.transactions.filter(
-      (t) => t.recipient.toLowerCase() === dto.recipient.toLowerCase(),
-    ).length;
+
+    let sameRecipientCount = 0;
+    if (this.txRepo) {
+      sameRecipientCount = await this.txRepo
+        .createQueryBuilder('tx')
+        .where('tx.user_id = :userId', { userId })
+        .andWhere('LOWER(tx.recipient) = LOWER(:recipient)', { recipient: dto.recipient })
+        .getCount();
+    } else {
+      sameRecipientCount = this.memoryStore.transactions.filter(
+        (t) => t.user_id === userId && t.recipient.toLowerCase() === dto.recipient.toLowerCase(),
+      ).length;
+    }
 
     let isAnomaly = false;
     let anomalyReason: string | null = null;
 
-    if (dto.amount >= persona.safe_spending_limit) {
+    if (dto.amount >= persona.safeSpendingLimit && persona.safeSpendingLimit > 0) {
       isAnomaly = true;
-      anomalyReason = `Số tiền ${dto.amount.toLocaleString('vi-VN')}đ vượt ngưỡng an toàn ${persona.safe_spending_limit.toLocaleString('vi-VN')}đ/giao dịch của hồ sơ cá nhân.`;
+      anomalyReason = `Số tiền ${dto.amount.toLocaleString('vi-VN')}đ vượt ngưỡng an toàn ${persona.safeSpendingLimit.toLocaleString('vi-VN')}đ/giao dịch của hồ sơ cá nhân.`;
     } else if (hour < 5 && dto.amount >= 2_000_000) {
       isAnomaly = true;
       anomalyReason = `Giao dịch số tiền lớn phát sinh vào khung giờ đêm muộn (${hour}:00), lệch chuẩn lịch sử sinh hoạt.`;
@@ -71,18 +122,20 @@ export class FinanceService {
       anomalyReason = 'Phát hiện giao dịch lặp lại nhiều lần với số tiền nhỏ cố định tới cùng một đơn vị nhận.';
     }
 
+    const status: 'PENDING_REVIEW' | 'VERIFIED' = isAnomaly ? 'PENDING_REVIEW' : 'VERIFIED';
     let id = `tx_${randomUUID().slice(0, 6)}`;
     const nowIso = new Date().toISOString();
 
     if (this.txRepo) {
       const tx = this.txRepo.create({
-        user_id: dto.user_id || null,
+        user_id: userId,
         amount: dto.amount,
         category: dto.category,
         recipient: dto.recipient,
         description: dto.description || '',
         is_anomaly: isAnomaly,
         anomaly_reason: anomalyReason || undefined,
+        status,
       });
       const saved = await this.txRepo.save(tx);
       id = saved.id;
@@ -90,7 +143,7 @@ export class FinanceService {
 
     const item: StoredTransaction = {
       id,
-      user_id: dto.user_id || null,
+      user_id: userId,
       amount: dto.amount,
       category: dto.category,
       recipient: dto.recipient,
@@ -98,12 +151,12 @@ export class FinanceService {
       timestamp: nowIso,
       is_anomaly: isAnomaly,
       anomaly_reason: anomalyReason,
-      status: isAnomaly ? 'PENDING_REVIEW' : 'VERIFIED',
+      status,
     };
 
     this.memoryStore.transactions.unshift(item);
-    this.addedSpentDelta += dto.amount;
-    this.memoryStore.persona.balance = Math.max(0, this.memoryStore.persona.balance - dto.amount);
+    const memPersona = this.memoryStore.getPersonaForUser(userId);
+    memPersona.balance = Math.max(0, memPersona.balance - dto.amount);
 
     return {
       id: item.id,
@@ -117,8 +170,101 @@ export class FinanceService {
     };
   }
 
-  async updateTransactionStatus(id: string, dto: UpdateTransactionStatusDto) {
-    const target = this.memoryStore.transactions.find((t) => t.id === id);
+  async importStatement(
+    file: { originalname: string; mimetype: string; buffer: Buffer },
+    userId: string,
+  ) {
+    const ext = (file.originalname || '').toLowerCase();
+    if (!ext.endsWith('.csv') && !ext.endsWith('.tsv') && !ext.endsWith('.txt')) {
+      throw new BadRequestException('Hiện hỗ trợ nhập sao kê định dạng .csv hoặc .tsv.');
+    }
+
+    const raw = file.buffer.toString('utf-8').replace(/^\uFEFF/, '');
+    const lines = raw
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (lines.length < 2) {
+      throw new BadRequestException('Tệp sao kê cần ít nhất 1 dòng tiêu đề và 1 dòng giao dịch.');
+    }
+
+    const header = lines[0];
+    const sep = header.includes('\t') ? '\t' : header.includes(';') ? ';' : ',';
+    const cols = header.split(sep).map((c) => c.trim().toLowerCase());
+
+    const amountIdx = cols.findIndex((c) =>
+      ['amount', 'so_tien', 'số tiền', 'tien', 'gia_tri', 'debit'].some((k) => c.includes(k)),
+    );
+    const recipientIdx = cols.findIndex((c) =>
+      ['recipient', 'nguoi_nhan', 'người nhận', 'doi_tac', 'merchant', 'mo_ta', 'description', 'noi_dung'].some((k) =>
+        c.includes(k),
+      ),
+    );
+    const categoryIdx = cols.findIndex((c) =>
+      ['category', 'danh_muc', 'danh mục', 'loai'].some((k) => c.includes(k)),
+    );
+
+    if (amountIdx < 0) {
+      throw new BadRequestException(
+        'Không tìm thấy cột số tiền trong sao kê (hỗ trợ tên cột: amount, so_tien, số tiền, debit).',
+      );
+    }
+
+    const imported: any[] = [];
+    const maxRows = Math.min(lines.length, 201); // tối đa 200 giao dịch/lần
+    for (let i = 1; i < maxRows; i++) {
+      const cells = lines[i].split(sep).map((c) => c.trim().replace(/^"|"$/g, ''));
+      const rawNum = (cells[amountIdx] || '').replace(/[^\d.-]/g, '');
+      const amount = Math.abs(Number(rawNum));
+      if (!Number.isFinite(amount) || amount <= 0) continue;
+
+      const recipient = (recipientIdx >= 0 ? cells[recipientIdx] : '') || `Giao dịch sao kê #${i}`;
+      const category = (categoryIdx >= 0 ? cells[categoryIdx] : '') || 'Chuyển khoản';
+
+      const created = await this.addTransaction(
+        { amount, recipient, category, description: `Nhập từ sao kê ${file.originalname}` },
+        userId,
+      );
+      imported.push(created);
+    }
+
+    return {
+      imported_count: imported.length,
+      anomaly_count: imported.filter((t) => t.is_anomaly).length,
+      transactions: imported,
+    };
+  }
+
+  async updateTransactionStatus(
+    id: string,
+    dto: UpdateTransactionStatusDto,
+    userId: string,
+  ) {
+    if (this.txRepo && UUID_RE.test(id)) {
+      const dbRow = await this.txRepo.findOne({ where: { id, user_id: userId } });
+      if (!dbRow) {
+        throw new NotFoundException(`Không tìm thấy giao dịch ${id}`);
+      }
+      dbRow.status = dto.status;
+      if (dto.status === 'VERIFIED') {
+        dbRow.is_anomaly = false;
+      }
+      const saved = await this.txRepo.save(dbRow);
+      return {
+        id: saved.id,
+        amount: Number(saved.amount),
+        category: saved.category,
+        recipient: saved.recipient,
+        timestamp: saved.transaction_time?.toISOString(),
+        is_anomaly: saved.is_anomaly,
+        anomaly_reason: saved.anomaly_reason || null,
+        status: saved.status,
+      };
+    }
+
+    const target = this.memoryStore.transactions.find(
+      (t) => t.id === id && t.user_id === userId,
+    );
     if (!target) {
       throw new NotFoundException(`Không tìm thấy giao dịch ${id}`);
     }
@@ -129,13 +275,32 @@ export class FinanceService {
     return target;
   }
 
-  async getAnomalies(userId?: string) {
-    const recentTransactions = await this.getTransactions(userId);
-    const persona = this.memoryStore.persona;
-    const monthlyBudget = persona.monthly_budget || 10_000_000;
-    const spentThisMonth = this.baseSpentSeed + this.addedSpentDelta;
-    const budgetSpentPercent = Math.round((spentThisMonth / monthlyBudget) * 100);
-    const daysPassedPercent = 40; // Tương ứng ngày 12/30 theo kịch bản demo
+  async getAnomalies(userId: string) {
+    const recentTransactions = await this.getTransactions(userId, 1, 50);
+    const persona = await this.resolveSafeSpendingLimit(userId);
+    const monthlyBudget = persona.monthlyBudget || 10_000_000;
+
+    let spentThisMonth = 0;
+    if (this.txRepo) {
+      const startOfMonth = new Date();
+      startOfMonth.setDate(1);
+      startOfMonth.setHours(0, 0, 0, 0);
+
+      const sumRow = await this.txRepo
+        .createQueryBuilder('tx')
+        .select('COALESCE(SUM(tx.amount), 0)', 'total')
+        .where('tx.user_id = :userId', { userId })
+        .andWhere('tx.transaction_time >= :startOfMonth', { startOfMonth })
+        .getRawOne();
+      spentThisMonth = Number(sumRow?.total || 0);
+    } else {
+      spentThisMonth = recentTransactions.reduce((sum, t) => sum + Number(t.amount || 0), 0);
+    }
+
+    const today = new Date();
+    const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+    const daysPassedPercent = Math.max(1, Math.min(100, Math.round((today.getDate() / daysInMonth) * 100)));
+    const budgetSpentPercent = Math.round((spentThisMonth / Math.max(monthlyBudget, 1)) * 100);
 
     let burnStatus: 'ON_TRACK' | 'FAST_BURN_WARNING' | 'OVER_BUDGET' = 'ON_TRACK';
     let burnMessage = `Tốc độ chi tiêu đang ổn định (${budgetSpentPercent}% ngân sách tháng).`;
@@ -145,7 +310,7 @@ export class FinanceService {
       burnMessage = `Cảnh báo đỏ: Bạn đã vượt ngân sách tháng (${budgetSpentPercent}%)!`;
     } else if (budgetSpentPercent - daysPassedPercent >= 20) {
       burnStatus = 'FAST_BURN_WARNING';
-      burnMessage = `Bạn đã tiêu hết ${budgetSpentPercent}% ngân sách tháng dù mới qua 12 ngày!`;
+      burnMessage = `Bạn đã tiêu hết ${budgetSpentPercent}% ngân sách tháng dù mới qua ${today.getDate()}/${daysInMonth} ngày!`;
     }
 
     const anomalyCount = recentTransactions.filter(
@@ -155,7 +320,7 @@ export class FinanceService {
     return {
       period: 'LAST_30_DAYS',
       anomaly_count: anomalyCount,
-      balance: persona.balance,
+      balance: Math.max(0, persona.balance - (this.txRepo ? spentThisMonth : 0)),
       monthly_budget: monthlyBudget,
       spent_this_month: spentThisMonth,
       burn_rate: {
@@ -168,27 +333,14 @@ export class FinanceService {
     };
   }
 
-  async getAdvisorDecision(body: AdvisorDecisionDto) {
-    let personaPayload: any = {
-      monthly_income: this.memoryStore.persona.monthly_income,
-      safe_spending_limit: this.memoryStore.persona.safe_spending_limit,
-      risk_appetite: this.memoryStore.persona.risk_appetite,
-      emergency_fund: this.memoryStore.persona.emergency_fund,
-      balance: this.memoryStore.persona.balance,
-    };
-
-    if (this.personaRepo) {
-      const dbPersona = await this.personaRepo.findOne({ where: {} });
-      if (dbPersona) {
-        personaPayload = {
-          monthly_income: Number(dbPersona.monthly_income),
-          safe_spending_limit: Number(dbPersona.safe_spending_limit),
-          risk_appetite: dbPersona.risk_appetite,
-          emergency_fund_months: dbPersona.emergency_fund_months,
-        };
-      }
-    }
-
-    return this.aiBridge.getAdvice(body, personaPayload);
+  async getAdvisorDecision(body: AdvisorDecisionDto, userId: string) {
+    const persona = await this.resolveSafeSpendingLimit(userId);
+    return this.aiBridge.getAdvice(body, {
+      monthly_income: persona.monthlyIncome,
+      safe_spending_limit: persona.safeSpendingLimit,
+      risk_appetite: persona.riskAppetite,
+      emergency_fund_months: persona.emergencyFundMonths,
+      balance: persona.balance,
+    });
   }
 }

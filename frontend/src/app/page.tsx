@@ -13,6 +13,7 @@ import { RagStudioView } from '@/components/rag/RagStudioView';
 import { AssistantIncidentView } from '@/components/assistant/AssistantIncidentView';
 import { PrivacySecurityView } from '@/components/privacy/PrivacySecurityView';
 import { SensitiveFieldProvider } from '@/components/privacy/SensitiveFieldContext';
+import { AuthModal } from '@/components/auth/AuthModal';
 import type {
   ActiveTab,
   AuditLogItem,
@@ -33,7 +34,8 @@ export default function FinGuardApp() {
   const [cardFrozen, setCardFrozen] = useState(false);
 
   // Domain States
-  const persona = apiService.getPersona();
+  const [persona, setPersona] = useState(() => apiService.getPersona());
+  const [authModalOpen, setAuthModalOpen] = useState(false);
   const [financeData, setFinanceData] = useState<FinancialHealthData>(
     mockFinance as FinancialHealthData
   );
@@ -80,8 +82,22 @@ export default function FinGuardApp() {
     []
   );
 
-  // Sync financial health & security activity from service
-  useEffect(() => {
+  const syncUserWorkspace = useCallback(async () => {
+    const ok = await apiService.ensureSession();
+    if (!ok) return;
+
+    apiService
+      .fetchPersonaFromServer()
+      .then((serverPersona) => {
+        if (serverPersona) {
+          setPersona((prev) => ({
+            ...prev,
+            ...serverPersona,
+          }));
+        }
+      })
+      .catch(() => {});
+
     apiService
       .getFinancialHealth()
       .then((data) => {
@@ -89,9 +105,7 @@ export default function FinGuardApp() {
           setFinanceData(data);
         }
       })
-      .catch(() => {
-        // Keep cached data seamlessly when service is temporarily unreachable
-      });
+      .catch(() => {});
 
     apiService
       .fetchAuditLogs()
@@ -102,6 +116,11 @@ export default function FinGuardApp() {
       })
       .catch(() => {});
   }, []);
+
+  // Sync financial health & security activity from service
+  useEffect(() => {
+    syncUserWorkspace();
+  }, [syncUserWorkspace]);
 
   const handleFieldToggle = useCallback(
     (fieldId: string, masked: boolean, label?: string) => {
@@ -308,6 +327,7 @@ export default function FinGuardApp() {
         onTabChange={(tab) => handleNavigate(tab)}
         anomalyCount={pendingAnomalyCount}
         persona={persona}
+        onOpenAuth={() => setAuthModalOpen(true)}
       >
         {activeTab === 'OVERVIEW' && (
           <OverviewView
@@ -394,6 +414,19 @@ export default function FinGuardApp() {
           />
         )}
       </AppShell>
+
+      <AuthModal
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        onAuthSuccess={(user) => {
+          setPersona((prev) => ({ ...prev, full_name: user.full_name }));
+          setLatestScan(null);
+          setActiveDoc(null);
+          setIncidentReport(null);
+          syncUserWorkspace();
+          pushToast('success', `Xin chào, ${user.full_name}`, 'Đã đồng bộ dữ liệu theo tài khoản của bạn.');
+        }}
+      />
 
       <ToastContainer
         toasts={toasts}

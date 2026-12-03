@@ -7,8 +7,9 @@ import os
 from contextlib import asynccontextmanager
 
 import uvicorn
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from core.llm_client import llm_client
 from core.vector_store import vector_store
@@ -47,13 +48,33 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+_ALLOWED_ORIGINS = [
+    o.strip()
+    for o in os.getenv("AI_CORS_ORIGINS", "http://localhost:4000,http://backend:4000").split(",")
+    if o.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
+    allow_origins=_ALLOWED_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def internal_api_key_guard(request: Request, call_next):
+    """Nếu cấu hình INTERNAL_API_KEY, yêu cầu Backend gửi header X-Internal-Api-Key hợp lệ."""
+    expected_key = os.getenv("INTERNAL_API_KEY", "").strip()
+    if expected_key and request.url.path != "/":
+        provided = request.headers.get("x-internal-api-key", "").strip()
+        if provided != expected_key:
+            return JSONResponse(
+                status_code=401,
+                content={"detail": "Unauthorized internal service call"},
+            )
+    return await call_next(request)
 
 # Mount các Feature Routers (tuyệt đối không expose endpoint ghi/xóa KB ra ngoài)
 app.include_router(scam_router)
