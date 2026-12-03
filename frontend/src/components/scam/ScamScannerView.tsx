@@ -78,7 +78,10 @@ export function ScamScannerView({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [detailsExpanded, setDetailsExpanded] = useState(false);
   const manualPinnedRef = useRef(false);
+  const lastToggleAtRef = useRef(0);
   const detailsRef = useRef<HTMLDivElement>(null);
+  const detailsInnerRef = useRef<HTMLDivElement>(null);
+  const [measuredHeight, setMeasuredHeight] = useState<number>(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Reset to compact indicator whenever a brand-new scan finishes
@@ -89,33 +92,43 @@ export function ScamScannerView({
     }
   }, [latestScan?.scan_id]);
 
-  // Progressive scroll-reveal when scrolling down; tuck back cleanly when scrolled back up to top
+  // Measure content height cleanly so expansion uses smooth height + GPU opacity/transform without grid reflow jank
+  useEffect(() => {
+    const el = detailsInnerRef.current;
+    if (!el) return;
+    const updateHeight = () => setMeasuredHeight(el.scrollHeight);
+    updateHeight();
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(updateHeight);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+  }, [latestScan, advisorVerdict, scanHistory.length]);
+
+  // Jitter-free wheel reveal/collapse with cooldown so scrolling never fights layout height
   useEffect(() => {
     if (!latestScan || isScanning) return;
 
     const onWheel = (e: WheelEvent) => {
-      if (e.deltaY > 18 && !detailsExpanded) {
-        setDetailsExpanded(true);
-      } else if (e.deltaY < -24 && window.scrollY <= 12 && detailsExpanded) {
-        manualPinnedRef.current = false;
-        setDetailsExpanded(false);
-      }
-    };
+      const now = Date.now();
+      if (now - lastToggleAtRef.current < 420) return;
 
-    const onScroll = () => {
-      if (window.scrollY > 70 && !detailsExpanded) {
+      if (e.deltaY > 12 && !detailsExpanded) {
+        lastToggleAtRef.current = now;
         setDetailsExpanded(true);
-      } else if (window.scrollY <= 10 && detailsExpanded && !manualPinnedRef.current) {
+      } else if (
+        e.deltaY < -35 &&
+        window.scrollY <= 2 &&
+        detailsExpanded &&
+        !manualPinnedRef.current
+      ) {
+        lastToggleAtRef.current = now;
         setDetailsExpanded(false);
       }
     };
 
     window.addEventListener('wheel', onWheel, { passive: true });
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      window.removeEventListener('wheel', onWheel);
-      window.removeEventListener('scroll', onScroll);
-    };
+    return () => window.removeEventListener('wheel', onWheel);
   }, [latestScan, isScanning, detailsExpanded]);
 
   const piiCheck = sanitizePiiPreview(inputText);
@@ -767,17 +780,22 @@ export function ScamScannerView({
             </div>
           </div>
 
-          {/* Smooth Collapsible / Scroll-Reveal Detailed Breakdown */}
+          {/* Smooth Collapsible / Scroll-Reveal Detailed Breakdown (60fps GPU-friendly) */}
           <div
             ref={detailsRef}
-            className={`grid transition-[grid-template-rows,opacity,transform] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-              detailsExpanded
-                ? 'grid-rows-[1fr] opacity-100 translate-y-0'
-                : 'grid-rows-[0fr] opacity-0 -translate-y-2 pointer-events-none'
-            }`}
+            style={{
+              maxHeight: detailsExpanded ? `${measuredHeight + 32}px` : '0px',
+            }}
+            className="overflow-hidden transition-[max-height] duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[max-height]"
           >
-            <div className="overflow-hidden">
-              <div className="pt-4 space-y-4">
+            <div
+              ref={detailsInnerRef}
+              className={`pt-4 space-y-4 transition-[opacity,transform] duration-300 ease-out will-change-[opacity,transform] ${
+                detailsExpanded
+                  ? 'opacity-100 translate-y-0'
+                  : 'opacity-0 -translate-y-2 pointer-events-none'
+              }`}
+            >
                 {/* Summary Banner */}
                 <div
                   className={`rounded-2xl border p-4 sm:p-5 flex items-start gap-3 ${
@@ -948,7 +966,6 @@ export function ScamScannerView({
               )}
             </div>
           </div>
-              </div>
             </div>
           </div>
         </section>
