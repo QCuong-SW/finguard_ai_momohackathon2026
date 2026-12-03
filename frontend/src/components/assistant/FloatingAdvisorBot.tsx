@@ -32,6 +32,7 @@ export function FloatingAdvisorBot({
   const { globalMask } = useSensitiveFields();
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const [snappedSide, setSnappedSide] = useState<'left' | 'right'>('right');
   const [dragging, setDragging] = useState(false);
 
   const dragStateRef = useRef<{
@@ -55,7 +56,7 @@ export function FloatingAdvisorBot({
   ]);
   const chatEndRef = useRef<HTMLDivElement>(null);
 
-  // Initialize default bottom-right position & keep inside viewport on resize
+  // Initialize default bottom-right position & keep snapped to edge on resize
   useEffect(() => {
     const initOrClamp = () => {
       const vw = window.innerWidth;
@@ -63,12 +64,16 @@ export function FloatingAdvisorBot({
       setPos((prev) => {
         if (!prev) {
           return {
-            x: Math.max(MARGIN, vw - FAB_SIZE - 24),
+            x: Math.max(MARGIN, vw - FAB_SIZE - MARGIN),
             y: Math.max(MARGIN, vh - FAB_SIZE - 28),
           };
         }
+        const edgeX =
+          snappedSide === 'left'
+            ? MARGIN
+            : Math.max(MARGIN, vw - FAB_SIZE - MARGIN);
         return {
-          x: Math.min(Math.max(MARGIN, prev.x), vw - FAB_SIZE - MARGIN),
+          x: edgeX,
           y: Math.min(Math.max(MARGIN, prev.y), vh - FAB_SIZE - MARGIN),
         };
       });
@@ -76,7 +81,7 @@ export function FloatingAdvisorBot({
     initOrClamp();
     window.addEventListener('resize', initOrClamp);
     return () => window.removeEventListener('resize', initOrClamp);
-  }, []);
+  }, [snappedSide]);
 
   useEffect(() => {
     if (open) {
@@ -199,9 +204,26 @@ export function FloatingAdvisorBot({
     }
     dragStateRef.current = null;
     setDragging(false);
-    if (drag && !drag.moved) {
+    if (!drag) return;
+
+    if (!drag.moved) {
       setOpen((prev) => !prev);
+      return;
     }
+
+    // Magnetic snap to the nearest horizontal screen edge (left or right)
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    setPos((prev) => {
+      if (!prev) return prev;
+      const centerX = prev.x + FAB_SIZE / 2;
+      const snapLeft = centerX < vw / 2;
+      setSnappedSide(snapLeft ? 'left' : 'right');
+      return {
+        x: snapLeft ? MARGIN : Math.max(MARGIN, vw - FAB_SIZE - MARGIN),
+        y: Math.min(Math.max(MARGIN, prev.y), vh - FAB_SIZE - MARGIN),
+      };
+    });
   };
 
   if (!pos) return null;
@@ -214,7 +236,11 @@ export function FloatingAdvisorBot({
 
   return (
     <div
-      className="no-print fixed z-50"
+      className={`no-print fixed z-50 ${
+        dragging
+          ? ''
+          : 'transition-[left,top] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'
+      }`}
       style={{ left: `${pos.x}px`, top: `${pos.y}px` }}
     >
       {/* Floating Popover Chat */}
