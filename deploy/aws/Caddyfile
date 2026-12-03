@@ -1,0 +1,29 @@
+# FinGuard AI Production Reverse Proxy (Caddy — Tự động cấp & gia hạn HTTPS Let's Encrypt)
+# Đặt biến môi trường APP_DOMAIN (vd: finguard.yourdomain.com) trong .env.production
+
+{$APP_DOMAIN::80} {
+  encode zstd gzip
+
+  # Giới hạn kích thước tải tệp 20MB (khớp giới hạn 15MB ở Backend + overhead multipart)
+  request_body {
+    max_size 20MB
+  }
+
+  header {
+    Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+    X-Frame-Options "SAMEORIGIN"
+    X-Content-Type-Options "nosniff"
+    Referrer-Policy "strict-origin-when-cross-origin"
+    -Server
+  }
+
+  # Route toàn bộ API về NestJS Backend (AI Engine :8000 hoàn toàn kín trong mạng nội bộ)
+  handle /api/* {
+    reverse_proxy backend:4000
+  }
+
+  # Route toàn bộ giao diện về Next.js Frontend
+  handle {
+    reverse_proxy frontend:3000
+  }
+}

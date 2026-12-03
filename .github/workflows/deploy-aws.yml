@@ -1,0 +1,98 @@
+name: CI & Deploy FinGuard AI to AWS
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  ci:
+    name: Build & Verify (Backend, AI Engine, Frontend)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Backend install, build, unit & E2E tests
+        working-directory: backend
+        run: |
+          npm ci
+          npm run build
+          npm run test:unit
+          npm run test:e2e
+
+      - name: AI Engine extractor unit tests
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r ai_engine/requirements.txt
+          python ai_engine/tests/test_file_extractor.py
+
+      - name: Frontend install & TypeScript check
+        working-directory: frontend
+        run: |
+          npm ci
+          npx tsc --noEmit
+
+  deploy-aws:
+    name: Push Images to Amazon ECR & Deploy on AWS EC2
+    needs: ci
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.AWS_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ vars.AWS_REGION || 'ap-southeast-1' }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build & Push Docker images to ECR
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          for svc in backend ai-engine frontend; do
+            dir=$svc
+            if [ "$svc" = "ai-engine" ]; then dir="ai_engine"; fi
+            docker build -t "$ECR_REGISTRY/finguard-$svc:$IMAGE_TAG" -t "$ECR_REGISTRY/finguard-$svc:latest" "./$dir"
+            docker push "$ECR_REGISTRY/finguard-$svc:$IMAGE_TAG"
+            docker push "$ECR_REGISTRY/finguard-$svc:latest"
+          done
+
+      - name: Deploy on AWS EC2 via SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER || 'ubuntu' }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            set -e
+            cd /opt/finguard
+            git pull origin main
+            aws ecr get-login-password --region ${{ vars.AWS_REGION || 'ap-southeast-1' }} \
+              | docker login --username AWS --password-stdin ${{ steps.login-ecr.outputs.registry }}
+            IMAGE_TAG=${{ github.sha }} ECR_REGISTRY=${{ steps.login-ecr.outputs.registry }} \
+              docker compose -f docker-compose.prod.yml --env-file .env.production pull
+            IMAGE_TAG=${{ github.sha }} ECR_REGISTRY=${{ steps.login-ecr.outputs.registry }} \
+              docker compose -f docker-compose.prod.yml --env-file .env.production up -d --remove-orphans
+            docker image prune -f
