@@ -105,5 +105,5 @@ def ai_quality_metrics():
 
 
 if __name__ == "__main__":
-    port = int(os.getenv("AI_ENGINE_PORT", 8000))
-    uvicorn.run("server:app", host="0.0.0.0", port=port, reload=True)
+    port = int(os.environ.get("PORT", os.environ.get("AI_ENGINE_PORT", 8000)))
+    uvicorn.run("server:app", host="0.0.0.0", port=port, reload=False)

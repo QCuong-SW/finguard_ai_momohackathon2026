@@ -8,7 +8,7 @@ logger = logging.getLogger("RAG_Engine")
 
 class RAGEngine:
     def __init__(self):
-        logger.info("Khởi tạo RAG Engine với Vector Store (ChromaDB)")
+        logger.info("Khởi tạo RAG Engine (In-Memory Lightweight)")
 
     def index_document(self, doc_name: str, text: str):
         """

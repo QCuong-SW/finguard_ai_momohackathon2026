@@ -1,11 +1,11 @@
 """
-Read-Only Fixed Domain Vector Store (ChromaDB + Hybrid BM25-RRF tiếng Việt).
-- Chỉ quản lý 2 collection cố định: `scam_domain_kb` và `finance_rules_kb`.
+Read-Only Fixed Domain Vector Store (In-Memory Hybrid BM25-RRF + TF-IDF Cosine tiếng Việt).
+- Chỉ quản lý 2 collection cố định: `scam_domain_kb` và `finance_rules_kb` hoàn toàn trên RAM.
 - Tuyệt đối KHÔNG cung cấp API cho user ghi/chỉnh sửa dữ liệu ở runtime.
 - Hỗ trợ 2 chiến lược truy xuất:
-  1. `baseline`: ChromaDB dense cosine (hoặc raw lexical cosine khi chưa cài chromadb).
+  1. `baseline`: Raw lexical cosine trên RAM.
   2. `hybrid` (mặc định): Kết hợp BM25 (có chuẩn hóa dấu tiếng Việt, lọc stopword, bigram từ ghép
-     và tăng trọng số tiêu đề) + Dense/TF-IDF Cosine thông qua Reciprocal Rank Fusion (RRF).
+     và tăng trọng số tiêu đề) + TF-IDF Cosine thông qua Reciprocal Rank Fusion (RRF).
 """
 import logging
 import math
@@ -85,33 +85,12 @@ class FixedDomainVectorStore:
     }
 
     def __init__(self, default_strategy: str = "hybrid"):
-        self._chroma_client = None
         self._memory_cache: Dict[str, List[KBChunk]] = {}
         self._bm25_indices: Dict[str, _BM25Index] = {}
         self._chunks_by_code: Dict[str, KBChunk] = {}
-        self._backend = "memory-fallback"
+        self._backend = "in-memory-bm25"
         self.default_strategy = default_strategy
-
-        try:
-            import chromadb  # type: ignore
-
-            settings.vector_store_dir.mkdir(parents=True, exist_ok=True)
-            self._chroma_client = chromadb.PersistentClient(
-                path=str(settings.vector_store_dir)
-            )
-            self._backend = "chromadb"
-            logger.info(
-                "Khởi tạo ChromaDB PersistentClient tại %s", settings.vector_store_dir
-            )
-        except ImportError:
-            logger.warning(
-                "Chưa cài `chromadb` — tạm dùng in-memory hybrid BM25-RRF. "
-                "Chạy `pip install -r requirements.txt` để bật ChromaDB thật."
-            )
-        except Exception as exc:
-            logger.warning(
-                "Không thể mở ChromaDB (%s) — tạm dùng in-memory hybrid BM25-RRF.", exc,
-            )
+        logger.info("Khởi tạo Read-Only Fixed Domain Store hoàn toàn trên RAM (In-Memory BM25-RRF)")
 
     @property
     def backend(self) -> str:
@@ -168,52 +147,21 @@ class FixedDomainVectorStore:
             for c in chunks:
                 self._chunks_by_code[c.code.upper()] = c
             stats[collection_name] = len(chunks)
-
-            if self._chroma_client is not None:
-                if reset:
-                    try:
-                        self._chroma_client.delete_collection(name=collection_name)
-                    except Exception:
-                        pass
-
-                collection = self._chroma_client.get_or_create_collection(
-                    name=collection_name,
-                    metadata={"hnsw:space": "cosine", "domain": domain, "read_only": "true"},
-                )
-                if chunks:
-                    collection.upsert(
-                        ids=[c.chunk_id for c in chunks],
-                        documents=[c.content for c in chunks],
-                        metadatas=[c.to_metadata() for c in chunks],
-                    )
-                logger.info(
-                    "Đã ingest %d chunks vào ChromaDB collection `%s`.",
-                    len(chunks),
-                    collection_name,
-                )
+            logger.info(
+                "Đã nạp %d chunks vào in-memory collection `%s`.",
+                len(chunks),
+                collection_name,
+            )
 
         return stats
 
     def ensure_ready(self) -> None:
         """
         Đảm bảo 2 collection cố định đã sẵn sàng để đọc (Read-Only).
-        Nếu chưa được ingest thì tự động nạp 1 lần từ `knowledge_base/`.
+        Nếu chưa được ingest thì tự động nạp 1 lần từ `knowledge_base/` vào RAM.
         """
         if not self._memory_cache or not self._bm25_indices:
             self.ingest_fixed_kb(reset=False)
-            return
-
-        if self._chroma_client is not None:
-            needs_ingest = False
-            for collection_name in self.ALLOWED_COLLECTIONS:
-                try:
-                    col = self._chroma_client.get_collection(name=collection_name)
-                    if col.count() == 0:
-                        needs_ingest = True
-                except Exception:
-                    needs_ingest = True
-            if needs_ingest:
-                self.ingest_fixed_kb(reset=False)
 
     def get_all_valid_codes(self) -> Dict[str, KBChunk]:
         self.ensure_ready()
@@ -257,18 +205,12 @@ class FixedDomainVectorStore:
             return []
 
         if strategy == "baseline":
-            if self._chroma_client is not None:
-                return self._search_chroma(collection_name, cleaned_query, k)
             return self._search_memory_baseline(collection_name, cleaned_query, k)
 
-        # Chiến lược Hybrid RRF: BM25 (accent-folded + bigrams) + Dense/TF-IDF Cosine
+        # Chiến lược Hybrid RRF: BM25 (accent-folded + bigrams) + TF-IDF Cosine
         pool_k = max(k * 3, 15)
         bm25_hits = self._search_bm25(collection_name, cleaned_query, pool_k)
-        secondary_hits = (
-            self._search_chroma(collection_name, cleaned_query, pool_k)
-            if self._chroma_client is not None
-            else self._search_tfidf_cosine(collection_name, cleaned_query, pool_k)
-        )
+        secondary_hits = self._search_tfidf_cosine(collection_name, cleaned_query, pool_k)
         return self._rrf_fuse([bm25_hits, secondary_hits], top_k=k, rrf_k=60)
 
     def _rrf_fuse(
@@ -386,42 +328,6 @@ class FixedDomainVectorStore:
 
         scored.sort(key=lambda item: item.score, reverse=True)
         return scored[:top_k]
-
-    def _search_chroma(
-        self, collection_name: str, query: str, top_k: int
-    ) -> List[RetrievedChunk]:
-        collection = self._chroma_client.get_collection(name=collection_name)
-        count = collection.count()
-        if count == 0:
-            return []
-
-        result = collection.query(
-            query_texts=[query],
-            n_results=min(top_k, count),
-            include=["documents", "metadatas", "distances"],
-        )
-
-        ids = result.get("ids", [[]])[0]
-        docs = result.get("documents", [[]])[0]
-        metas = result.get("metadatas", [[]])[0]
-        distances = result.get("distances", [[]])[0]
-
-        retrieved: List[RetrievedChunk] = []
-        for cid, doc, meta, dist in zip(ids, docs, metas, distances):
-            score = max(0.0, round(1.0 - float(dist), 4))
-            urls = tuple(u for u in (meta.get("source_urls", "") or "").split(",") if u)
-            retrieved.append(
-                RetrievedChunk(
-                    chunk_id=cid,
-                    code=meta.get("code", ""),
-                    title=meta.get("title", ""),
-                    source_file=meta.get("source_file", ""),
-                    content=doc,
-                    score=score,
-                    source_urls=urls,
-                )
-            )
-        return retrieved
 
     def _search_memory_baseline(
         self, collection_name: str, query: str, top_k: int
