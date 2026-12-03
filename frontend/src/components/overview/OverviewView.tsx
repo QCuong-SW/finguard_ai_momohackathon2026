@@ -20,6 +20,7 @@ import {
 } from '@/components/privacy/SensitiveFieldContext';
 import { GaugeMeter } from '@/components/scam/GaugeMeter';
 import { BurnRateBar } from '@/components/finance/BurnRateBar';
+import { AiThinkingIndicator } from '@/components/common/AiThinkingIndicator';
 import type {
   ActiveTab,
   FinancialHealthData,
@@ -165,7 +166,7 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => onNavigate('SCAM')}
-            className="group text-left rounded-2xl bg-finguard-paper border border-finguard-border hover:border-finguard-plum/50 p-5 flex flex-col justify-between gap-4 transition-all hover:shadow-sm"
+            className="group text-left rounded-2xl bg-finguard-paper border border-finguard-border hover:border-finguard-plum/50 p-5 flex flex-col justify-between gap-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
           >
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
@@ -193,7 +194,7 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => onNavigate('RAG')}
-            className="group text-left rounded-2xl bg-finguard-paper border border-finguard-border hover:border-finguard-safe/50 p-5 flex flex-col justify-between gap-4 transition-all hover:shadow-sm"
+            className="group text-left rounded-2xl bg-finguard-paper border border-finguard-border hover:border-finguard-safe/50 p-5 flex flex-col justify-between gap-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
           >
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
@@ -221,7 +222,7 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => onNavigate('ASSISTANT', 'INCIDENT')}
-            className="group text-left rounded-2xl bg-finguard-paper border border-finguard-border hover:border-finguard-alert/50 p-5 flex flex-col justify-between gap-4 transition-all hover:shadow-sm"
+            className="group text-left rounded-2xl bg-finguard-paper border border-finguard-border hover:border-finguard-alert/50 p-5 flex flex-col justify-between gap-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
           >
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
@@ -358,12 +359,17 @@ export function OverviewView({
             </button>
           </form>
 
-          <div className="rounded-xl bg-finguard-canvas border border-finguard-border p-3.5">
-            <p className="text-xs text-finguard-ink leading-relaxed">
-              {asking
-                ? 'Đang tính theo ngân sách của bạn...'
-                : displayedQuickAnswer}
-            </p>
+          <div className="rounded-xl bg-finguard-canvas border border-finguard-border p-3.5 min-h-[60px] flex items-center">
+            {asking ? (
+              <AiThinkingIndicator
+                variant="bubble"
+                title="Cố vấn AI đang tính theo ví của bạn"
+              />
+            ) : (
+              <p className="animate-pop-in text-xs text-finguard-ink leading-relaxed">
+                {displayedQuickAnswer}
+              </p>
+            )}
           </div>
         </section>
       </div>

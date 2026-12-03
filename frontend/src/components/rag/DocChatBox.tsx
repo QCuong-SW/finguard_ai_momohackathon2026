@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Send, BookOpenCheck, MessageSquare } from 'lucide-react';
 import { apiService } from '@/services/api';
+import { AiThinkingIndicator } from '@/components/common/AiThinkingIndicator';
 import type { RagChatMessage, RagDocumentResult } from '@/types/finguard';
 
 interface DocChatBoxProps {
@@ -26,6 +27,11 @@ export function DocChatBox({
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const chatEndRef = useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, [messages, loading]);
 
   const sendQuestion = async (questionText: string) => {
     const trimmed = questionText.trim();
@@ -104,7 +110,7 @@ export function DocChatBox({
         {messages.map((msg) => (
           <div
             key={msg.id}
-            className={`flex flex-col ${
+            className={`animate-pop-in flex flex-col ${
               msg.role === 'user' ? 'items-end' : 'items-start'
             }`}
           >
@@ -145,10 +151,15 @@ export function DocChatBox({
         ))}
 
         {loading && (
-          <div className="text-xs text-finguard-muted px-2">
-            Đang truy xuất đoạn văn bản liên quan...
+          <div className="pt-1">
+            <AiThinkingIndicator
+              variant="bubble"
+              title="AI đang tra cứu điều khoản"
+              subtitle="Đối chiếu nội dung hợp đồng & quy định pháp lý..."
+            />
           </div>
         )}
+        <div ref={chatEndRef} />
       </div>
 
       {/* Suggested Questions */}

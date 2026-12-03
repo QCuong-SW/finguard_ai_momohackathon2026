@@ -23,6 +23,7 @@ import { SensitiveValue } from '@/components/privacy/SensitiveFieldContext';
 import { GaugeMeter } from './GaugeMeter';
 import { HighlightedText } from './HighlightedText';
 import { UrlInspector } from './UrlInspector';
+import { AiThinkingIndicator } from '@/components/common/AiThinkingIndicator';
 import type {
   AdvisorDecisionResult,
   FinancialHealthData,
@@ -602,9 +603,23 @@ export function ScamScannerView({
         )}
       </section>
 
+      {/* AI Waiting Animation */}
+      {isScanning && (
+        <AiThinkingIndicator
+          variant="card"
+          title="FinGuard AI đang thẩm định an toàn 2 lớp"
+          subtitle="Phân tích dấu hiệu lừa đảo, đường link nghi vấn và đối chiếu hạn mức ví của bạn..."
+          steps={[
+            'Quét nội dung & đường link',
+            'Soi thủ đoạn tâm lý',
+            'Đối chiếu hạn mức ví',
+          ]}
+        />
+      )}
+
       {/* Dual-Layer Verdict Result */}
-      {latestScan && (
-        <section className="space-y-4">
+      {!isScanning && latestScan && (
+        <section className="animate-fade-slide-up space-y-4">
           {/* Action Gate Banner — Closes the Flow! */}
           <div
             className={`rounded-2xl border p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 ${

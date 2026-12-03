@@ -13,6 +13,7 @@ import {
 import { apiService } from '@/services/api';
 import { formatVnd } from '@/lib/format';
 import { SensitiveValue } from '@/components/privacy/SensitiveFieldContext';
+import { AiThinkingIndicator } from '@/components/common/AiThinkingIndicator';
 import type {
   AdvisorDecisionPayload,
   AdvisorDecisionResult,
@@ -237,9 +238,22 @@ export function DecisionAdvisorCard({
         </div>
       </form>
 
+      {loading && (
+        <AiThinkingIndicator
+          variant="card"
+          title="Cố vấn AI đang tính tác động lên ví của bạn"
+          subtitle="Đối chiếu thu nhập hàng tháng, nghĩa vụ cố định và quỹ dự phòng khẩn cấp..."
+          steps={[
+            'Kiểm tra ngân sách tháng',
+            'Tính tỷ lệ nghĩa vụ trả nợ',
+            'Đánh giá quỹ dự phòng',
+          ]}
+        />
+      )}
+
       {/* Advisor Recommendation Result */}
-      {result && (
-        <section className="rounded-2xl bg-finguard-paper border border-finguard-border p-5 sm:p-6 space-y-5">
+      {!loading && result && (
+        <section className="animate-fade-slide-up rounded-2xl bg-finguard-paper border border-finguard-border p-5 sm:p-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-finguard-border">
             {(() => {
               const meta = badgeStyles[result.recommendation];

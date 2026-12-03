@@ -389,6 +389,7 @@ export default function FinGuardApp() {
         persona={persona}
         onOpenAuth={() => setAuthModalOpen(true)}
       >
+        <div key={activeTab} className="animate-fade-slide-up">
         {activeTab === 'OVERVIEW' && (
           <OverviewView
             financeData={financeData}
@@ -479,6 +480,7 @@ export default function FinGuardApp() {
             onWipeAllData={handleWipeAllData}
           />
         )}
+        </div>
       </AppShell>
 
       <AuthModal

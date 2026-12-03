@@ -14,6 +14,7 @@ import { DocumentViewer } from './DocumentViewer';
 import { TrapAlertList } from './TrapAlertList';
 import { DocChatBox } from './DocChatBox';
 import { DecisionAdvisorCard } from '@/components/assistant/DecisionAdvisorCard';
+import { AiThinkingIndicator } from '@/components/common/AiThinkingIndicator';
 import type {
   AdvisorDecisionPayload,
   HiddenTrap,
@@ -240,8 +241,21 @@ export function RagStudioView({
         </div>
       )}
 
+      {analyzing && (
+        <AiThinkingIndicator
+          variant="card"
+          title="FinGuard AI đang đọc &amp; bóc tách tài liệu"
+          subtitle="Đang rà soát lãi suất thả nổi, phí phạt trả trước và các điều khoản bất lợi..."
+          steps={[
+            'Đọc cấu trúc văn bản',
+            'Soi bẫy chữ nhỏ',
+            'Đối chiếu quy định pháp lý',
+          ]}
+        />
+      )}
+
       {step === 'CONTRACT' ? (
-        <>
+        <div key="step-contract" className="animate-fade-slide-up space-y-5">
           {/* 1-Click Sample Switcher */}
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-finguard-muted">Hợp đồng mẫu:</span>
@@ -306,9 +320,9 @@ export function RagStudioView({
               />
             </div>
           </div>
-        </>
+        </div>
       ) : (
-        <div className="space-y-4">
+        <div key="step-advisor" className="animate-fade-slide-up space-y-4">
           <DecisionAdvisorCard
             persona={persona}
             linkedDocName={selectedDoc.document_name}
