@@ -3,13 +3,13 @@
 import React, { useState } from 'react';
 import {
   FileSearch,
-  Scale,
-  FileWarning,
+  Siren,
+  ShieldAlert,
   AlertTriangle,
   ShieldBan,
   CheckCircle2,
   Send,
-  Search,
+  ArrowRight,
   Upload,
 } from 'lucide-react';
 import { apiService } from '@/services/api';
@@ -23,7 +23,6 @@ import { BurnRateBar } from '@/components/finance/BurnRateBar';
 import type {
   ActiveTab,
   FinancialHealthData,
-  ScamScanResult,
   TransactionItem,
   UserPersona,
 } from '@/types/finguard';
@@ -32,7 +31,6 @@ interface OverviewViewProps {
   financeData: FinancialHealthData;
   persona: UserPersona;
   onNavigate: (tab: ActiveTab, subView?: 'ADVISOR' | 'INCIDENT') => void;
-  onQuickScanComplete: (result: ScamScanResult) => void;
   onVerifySafe: (txId: string) => void;
   onReportFraud: (tx: TransactionItem) => void;
   onFreezeCard: (tx?: TransactionItem) => void;
@@ -42,14 +40,11 @@ export function OverviewView({
   financeData,
   persona,
   onNavigate,
-  onQuickScanComplete,
   onVerifySafe,
   onReportFraud,
   onFreezeCard,
 }: OverviewViewProps) {
   const { globalMask } = useSensitiveFields();
-  const [quickScanInput, setQuickScanInput] = useState('');
-  const [quickScanning, setQuickScanning] = useState(false);
 
   const [quickQuestion, setQuickQuestion] = useState(
     'Tháng này tôi có nên mua tai nghe 4,2 triệu không?'
@@ -60,7 +55,10 @@ export function OverviewView({
   const [asking, setAsking] = useState(false);
 
   const displayedQuickAnswer = globalMask
-    ? quickAnswer.replace(/\b\d{1,3}(?:[.,]\d{3})+(?:\s?(?:đ|VNĐ|VND))?/gi, '•••••• đ')
+    ? quickAnswer.replace(
+        /\b\d{1,3}(?:[.,]\d{3})+(?:\s?(?:đ|VNĐ|VND))?/gi,
+        '•••••• đ'
+      )
     : quickAnswer;
 
   const pendingAnomalies = financeData.recent_transactions.filter(
@@ -68,25 +66,6 @@ export function OverviewView({
   );
   const topAnomaly = pendingAnomalies[0] || null;
   const safetyScore = pendingAnomalies.length === 0 ? 94 : 85;
-
-  const handleQuickScan = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const text = quickScanInput.trim();
-    if (!text) {
-      onNavigate('SCAM');
-      return;
-    }
-    setQuickScanning(true);
-    try {
-      const type = /^https?:\/\/\S+$/i.test(text) ? 'URL' : 'TEXT';
-      const res = await apiService.scanContent(type, text);
-      onQuickScanComplete(res);
-      setQuickScanInput('');
-      onNavigate('SCAM');
-    } finally {
-      setQuickScanning(false);
-    }
-  };
 
   const handleQuickAsk = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -113,88 +92,158 @@ export function OverviewView({
 
   return (
     <div className="space-y-5">
-      {/* Unified Hero: Safety Status + 1-Step Instant Scan Bar */}
-      <section className="rounded-2xl bg-finguard-paper border border-finguard-border p-5 sm:p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5">
-          <div className="shrink-0">
-            <GaugeMeter
-              score={safetyScore}
-              level="SAFE"
-              size="sm"
-              caption="An toàn tài chính"
-            />
+      {/* Command Center Hero */}
+      <section className="rounded-2xl bg-finguard-paper border border-finguard-border p-5 sm:p-6">
+        <div className="flex flex-col md:flex-row items-center md:items-start justify-between gap-5">
+          <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5">
+            <div className="shrink-0">
+              <GaugeMeter
+                score={safetyScore}
+                level="SAFE"
+                size="sm"
+                caption="An toàn tài chính"
+              />
+            </div>
+
+            <div className="space-y-2 text-center sm:text-left">
+              <h1 className="text-xl sm:text-2xl font-bold text-finguard-ink leading-tight tracking-tight">
+                Trung tâm bảo vệ tài chính của {persona.full_name}
+              </h1>
+              <p className="text-sm text-finguard-muted max-w-xl">
+                {pendingAnomalies.length > 0
+                  ? `Đang có ${pendingAnomalies.length} giao dịch lạ cần xác nhận · Đã dùng ${financeData.burn_rate.budget_spent_percent}% ngân sách tháng.`
+                  : 'Mọi giao dịch đều an toàn · Chọn nhanh tình huống bên dưới để FinGuard bảo vệ tiền của bạn.'}
+              </p>
+
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-4 pt-1 text-xs">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-finguard-muted">Số dư khả dụng:</span>
+                  <SensitiveValue
+                    fieldId="finance_balance"
+                    value={formatVnd(financeData.balance)}
+                    label="số dư khả dụng"
+                    textClassName="font-bold text-finguard-ink"
+                    compact
+                  />
+                </div>
+                <span className="text-finguard-border hidden sm:inline">|</span>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-finguard-muted">Ngưỡng an toàn/lần:</span>
+                  <SensitiveValue
+                    fieldId="persona_safe_limit"
+                    value={formatVnd(persona.safe_spending_limit)}
+                    label="ngưỡng chi tiêu an toàn"
+                    textClassName="font-bold text-finguard-ink"
+                    compact
+                  />
+                </div>
+              </div>
+            </div>
           </div>
 
-          <div className="flex-1 w-full space-y-3 text-left">
-            <div>
-              <h1 className="text-xl sm:text-2xl font-bold text-finguard-ink leading-tight tracking-tight">
-                Tài khoản đang được bảo vệ
-              </h1>
-              <p className="text-sm text-finguard-muted mt-1">
-                {pendingAnomalies.length > 0
-                  ? `Có ${pendingAnomalies.length} giao dịch lạ cần xác nhận · Đã dùng ${financeData.burn_rate.budget_spent_percent}% ngân sách tháng.`
-                  : 'Mọi giao dịch đều an toàn · Thông tin cá nhân luôn được che tự động.'}
+          <button
+            type="button"
+            onClick={() => onNavigate('FINANCE')}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-finguard-canvas border border-finguard-border hover:border-finguard-plum/40 hover:text-finguard-plum text-xs font-semibold text-finguard-ink transition-colors shrink-0"
+          >
+            <Upload className="w-3.5 h-3.5 text-finguard-plum" />
+            <span>Nhập sao kê / Chỉnh hạn mức</span>
+          </button>
+        </div>
+      </section>
+
+      {/* 3 Core End-to-End Flow Entry Cards */}
+      <section className="space-y-2.5">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-finguard-muted">
+            Chọn lá chắn theo tình huống thực tế
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {/* Flow 1 */}
+          <button
+            type="button"
+            onClick={() => onNavigate('SCAM')}
+            className="group text-left rounded-2xl bg-finguard-paper border border-finguard-border hover:border-finguard-plum/50 p-5 flex flex-col justify-between gap-4 transition-all hover:shadow-sm"
+          >
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="w-9 h-9 rounded-xl bg-finguard-plumWash text-finguard-plum inline-flex items-center justify-center">
+                  <ShieldAlert className="w-5 h-5" />
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-finguard-plumWash text-finguard-plum text-[10px] font-bold uppercase">
+                  Luồng 1 · Trước khi trả tiền
+                </span>
+              </div>
+              <h3 className="text-base font-bold text-finguard-ink group-hover:text-finguard-plum transition-colors">
+                Chuyển tiền an toàn
+              </h3>
+              <p className="text-xs text-finguard-muted leading-relaxed">
+                Kiểm tra đồng thời người nhận, tin nhắn, link lạ hoặc ảnh QR và đối chiếu hạn mức ví trước khi tiền rời tài khoản.
               </p>
             </div>
-
-            {/* Instant 1-Step Scan directly from Home */}
-            <form
-              onSubmit={handleQuickScan}
-              className="flex flex-col sm:flex-row gap-2 pt-0.5"
-            >
-              <input
-                type="text"
-                value={quickScanInput}
-                onChange={(e) => setQuickScanInput(e.target.value)}
-                placeholder="Dán nhanh tin nhắn hoặc link lạ để kiểm tra ngay..."
-                className="flex-1 rounded-lg border border-finguard-border bg-finguard-canvas px-3.5 py-2.5 text-sm text-finguard-ink placeholder:text-finguard-muted/70 focus:outline-none focus:bg-finguard-paper focus:border-finguard-plum"
-              />
-              <button
-                type="submit"
-                disabled={quickScanning}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-finguard-plum hover:bg-finguard-plumHover text-white text-xs font-semibold whitespace-nowrap transition-colors disabled:opacity-60"
-              >
-                <Search className="w-4 h-4" />
-                <span>{quickScanning ? 'Đang quét...' : 'Kiểm tra ngay'}</span>
-              </button>
-            </form>
-
-            {/* Minimal Quick Shortcuts (no duplicates) */}
-            <div className="flex flex-wrap items-center gap-2 pt-0.5">
-              <button
-                type="button"
-                onClick={() => onNavigate('FINANCE')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-finguard-canvas border border-finguard-border hover:border-finguard-plum/40 hover:text-finguard-plum text-xs font-medium text-finguard-ink transition-colors"
-              >
-                <Upload className="w-3.5 h-3.5 text-finguard-plum" />
-                <span>Nhập sao kê / Giao dịch</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('RAG')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-finguard-canvas border border-finguard-border hover:border-finguard-plum/40 hover:text-finguard-plum text-xs font-medium text-finguard-ink transition-colors"
-              >
-                <FileSearch className="w-3.5 h-3.5 text-finguard-safe" />
-                <span>Kiểm tra hợp đồng</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('ASSISTANT', 'ADVISOR')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-finguard-canvas border border-finguard-border hover:border-finguard-plum/40 hover:text-finguard-plum text-xs font-medium text-finguard-ink transition-colors"
-              >
-                <Scale className="w-3.5 h-3.5 text-finguard-warn" />
-                <span>Cố vấn chi tiêu</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('ASSISTANT', 'INCIDENT')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-finguard-canvas border border-finguard-border hover:border-finguard-alert/40 hover:text-finguard-alert text-xs font-medium text-finguard-ink transition-colors"
-              >
-                <FileWarning className="w-3.5 h-3.5 text-finguard-alert" />
-                <span>Lập đơn trình báo</span>
-              </button>
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-finguard-plum">
+              <span>Kiểm tra trước khi chuyển</span>
+              <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
             </div>
-          </div>
+          </button>
+
+          {/* Flow 2 */}
+          <button
+            type="button"
+            onClick={() => onNavigate('RAG')}
+            className="group text-left rounded-2xl bg-finguard-paper border border-finguard-border hover:border-finguard-safe/50 p-5 flex flex-col justify-between gap-4 transition-all hover:shadow-sm"
+          >
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="w-9 h-9 rounded-xl bg-finguard-safeWash text-finguard-safe inline-flex items-center justify-center">
+                  <FileSearch className="w-5 h-5" />
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-finguard-safeWash text-finguard-safe text-[10px] font-bold uppercase">
+                  Luồng 2 · Trước khi ký / vay
+                </span>
+              </div>
+              <h3 className="text-base font-bold text-finguard-ink group-hover:text-finguard-safe transition-colors">
+                Hợp đồng &amp; Cố vấn vay
+              </h3>
+              <p className="text-xs text-finguard-muted leading-relaxed">
+                Tải hợp đồng vay, trả góp hoặc bảo hiểm để soi bẫy lãi suất ẩn, rồi tính thẳng khả năng chi trả theo thu nhập của bạn.
+              </p>
+            </div>
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-finguard-safe">
+              <span>Soi hợp đồng &amp; tính dòng tiền</span>
+              <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+            </div>
+          </button>
+
+          {/* Flow 3 */}
+          <button
+            type="button"
+            onClick={() => onNavigate('ASSISTANT', 'INCIDENT')}
+            className="group text-left rounded-2xl bg-finguard-paper border border-finguard-border hover:border-finguard-alert/50 p-5 flex flex-col justify-between gap-4 transition-all hover:shadow-sm"
+          >
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="w-9 h-9 rounded-xl bg-finguard-alertWash text-finguard-alert inline-flex items-center justify-center">
+                  <Siren className="w-5 h-5" />
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-finguard-alertWash text-finguard-alert text-[10px] font-bold uppercase">
+                  Luồng 3 · Ứng cứu khẩn cấp
+                </span>
+              </div>
+              <h3 className="text-base font-bold text-finguard-ink group-hover:text-finguard-alert transition-colors">
+                Khóa thẻ &amp; Trình báo sự cố
+              </h3>
+              <p className="text-xs text-finguard-muted leading-relaxed">
+                Khóa thẻ 1 chạm, gom tự động bằng chứng giao dịch lạ &amp; tin nhắn lừa đảo để xuất Đơn trình báo PDF chính thức.
+              </p>
+            </div>
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-finguard-alert">
+              <span>Mở trung tâm ứng cứu</span>
+              <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+            </div>
+          </button>
         </div>
       </section>
 
@@ -205,7 +254,7 @@ export function OverviewView({
             <div className="flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-finguard-alert" />
               <h2 className="text-sm sm:text-base font-bold text-finguard-ink">
-                Giao dịch lạ cần xác nhận
+                Giao dịch lạ cần xác nhận ngay
               </h2>
             </div>
             <button
@@ -251,7 +300,7 @@ export function OverviewView({
                 onClick={() => onReportFraud(topAnomaly)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-finguard-alert hover:bg-finguard-alert/90 text-white text-xs font-semibold"
               >
-                <FileWarning className="w-3.5 h-3.5" />
+                <Siren className="w-3.5 h-3.5" />
                 <span>Báo lừa đảo</span>
               </button>
               <button
@@ -284,10 +333,10 @@ export function OverviewView({
             </h3>
             <button
               type="button"
-              onClick={() => onNavigate('ASSISTANT', 'ADVISOR')}
+              onClick={() => onNavigate('RAG', 'ADVISOR')}
               className="text-xs font-semibold text-finguard-plum hover:underline shrink-0"
             >
-              Chi tiết
+              Mở cố vấn đầy đủ
             </button>
           </div>
 
@@ -311,7 +360,9 @@ export function OverviewView({
 
           <div className="rounded-xl bg-finguard-canvas border border-finguard-border p-3.5">
             <p className="text-xs text-finguard-ink leading-relaxed">
-              {asking ? 'Đang tính theo ngân sách của bạn...' : displayedQuickAnswer}
+              {asking
+                ? 'Đang tính theo ngân sách của bạn...'
+                : displayedQuickAnswer}
             </p>
           </div>
         </section>

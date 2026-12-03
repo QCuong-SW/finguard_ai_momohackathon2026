@@ -156,8 +156,10 @@ export default function FinGuardApp() {
     subView?: 'ADVISOR' | 'INCIDENT'
   ) => {
     setActiveTab(tab);
-    if (tab === 'ASSISTANT' && subView) {
+    if (subView) {
       setAssistantSubView(subView);
+    } else if (tab === 'RAG') {
+      setAssistantSubView('INCIDENT');
     }
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -392,7 +394,6 @@ export default function FinGuardApp() {
             financeData={financeData}
             persona={persona}
             onNavigate={handleNavigate}
-            onQuickScanComplete={handleScanComplete}
             onVerifySafe={handleVerifySafe}
             onReportFraud={handleReportFraud}
             onFreezeCard={handleFreezeCard}
@@ -403,8 +404,11 @@ export default function FinGuardApp() {
           <ScamScannerView
             latestScan={latestScan}
             scanHistory={scanHistory}
+            financeData={financeData}
+            persona={persona}
             onScanComplete={handleScanComplete}
             onCreateIncidentFromScan={handleCreateIncidentFromScan}
+            onConfirmTransfer={handleAddTransaction}
           />
         )}
 
@@ -425,6 +429,8 @@ export default function FinGuardApp() {
         {activeTab === 'RAG' && (
           <RagStudioView
             activeDoc={activeDoc}
+            persona={persona}
+            initialStep={assistantSubView === 'ADVISOR' ? 'ADVISOR' : 'CONTRACT'}
             onDocAnalyzed={(doc) => {
               setActiveDoc(doc);
               pushToast(
@@ -433,18 +439,21 @@ export default function FinGuardApp() {
                 `Phát hiện ${doc.hidden_traps.length} điểm cảnh báo trong văn bản.`
               );
             }}
+            onAdvisorOptionChosen={(option) => {
+              pushToast('success', 'Đã lưu phương án tài chính', option);
+            }}
           />
         )}
 
         {activeTab === 'ASSISTANT' && (
           <AssistantIncidentView
-            subView={assistantSubView}
-            onSubViewChange={setAssistantSubView}
             persona={persona}
-            linkedDocName={activeDoc?.document_name || null}
+            cardFrozen={cardFrozen}
             incidentReport={incidentReport}
             linkedScan={latestScan}
             flaggedTransactions={flaggedTransactions}
+            onToggleFreezeCard={() => handleFreezeCard()}
+            onGoToTransferShield={() => setActiveTab('SCAM')}
             onReportGenerated={(report) => {
               setIncidentReport(report);
               appendAudit(
@@ -456,9 +465,6 @@ export default function FinGuardApp() {
                 `Đã tạo hồ sơ ${report.incident_code}`,
                 'Sẵn sàng in PDF hoặc tải tệp JSON trình báo.'
               );
-            }}
-            onAdvisorOptionChosen={(option) => {
-              pushToast('success', 'Đã lưu phương án tài chính', option);
             }}
             onExportSuccess={(format) => {
               appendAudit('EXPORT', `Xuất hồ sơ sự cố dạng ${format}`);

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Scale,
   CheckCircle2,
@@ -22,24 +22,52 @@ import type {
 interface DecisionAdvisorCardProps {
   persona: UserPersona;
   linkedDocName?: string | null;
+  initialAmount?: number;
+  initialAction?: AdvisorDecisionPayload['proposed_action'];
+  initialNotes?: string;
   onSelectOption?: (optionTitle: string) => void;
 }
 
 export function DecisionAdvisorCard({
   persona,
   linkedDocName,
+  initialAmount,
+  initialAction,
+  initialNotes,
   onSelectOption,
 }: DecisionAdvisorCardProps) {
   const [proposedAction, setProposedAction] =
-    useState<AdvisorDecisionPayload['proposed_action']>('SPENDING');
-  const [amount, setAmount] = useState('4200000');
+    useState<AdvisorDecisionPayload['proposed_action']>(
+      initialAction || 'SPENDING'
+    );
+  const [amount, setAmount] = useState(
+    initialAmount ? String(initialAmount) : '4200000'
+  );
   const [category, setCategory] = useState('Mua sắm / Điện tử');
   const [notes, setNotes] = useState(
-    'Dự định mua tai nghe Bluetooth mới bằng hình thức trả góp 3 tháng'
+    initialNotes ||
+      'Dự định mua tai nghe Bluetooth mới bằng hình thức trả góp 3 tháng'
   );
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<AdvisorDecisionResult | null>(null);
   const [chosenOption, setChosenOption] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialAmount && initialAmount > 0) {
+      setAmount(String(initialAmount));
+    }
+    if (initialAction) {
+      setProposedAction(initialAction);
+      if (initialAction === 'BORROWING') {
+        setCategory('Vay tiêu dùng / Trả góp');
+      } else if (initialAction === 'INVESTMENT') {
+        setCategory('Đầu tư tài chính');
+      }
+    }
+    if (initialNotes) {
+      setNotes(initialNotes);
+    }
+  }, [initialAmount, initialAction, initialNotes, linkedDocName]);
 
   const handleAnalyze = async (e: React.FormEvent) => {
     e.preventDefault();

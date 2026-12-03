@@ -4,9 +4,9 @@ import React from 'react';
 import {
   LayoutGrid,
   ShieldAlert,
-  Activity,
+  Wallet,
   FileSearch,
-  Scale,
+  Siren,
   Lock,
   Eye,
   EyeOff,
@@ -29,48 +29,55 @@ const NAV_ITEMS: {
   id: ActiveTab;
   label: string;
   shortLabel: string;
+  group: 'FLOW' | 'WALLET';
   icon: React.ComponentType<{ className?: string }>;
   mobilePrimary?: boolean;
 }[] = [
   {
     id: 'OVERVIEW',
-    label: 'Tổng quan',
+    label: 'Trung tâm bảo vệ',
     shortLabel: 'Trang chủ',
+    group: 'FLOW',
     icon: LayoutGrid,
     mobilePrimary: true,
   },
   {
     id: 'SCAM',
-    label: 'Quét lừa đảo',
-    shortLabel: 'Quét rủi ro',
+    label: 'Chuyển tiền an toàn',
+    shortLabel: 'Chuyển tiền',
+    group: 'FLOW',
     icon: ShieldAlert,
     mobilePrimary: true,
   },
   {
-    id: 'FINANCE',
-    label: 'Theo dõi chi tiêu',
-    shortLabel: 'Chi tiêu',
-    icon: Activity,
-    mobilePrimary: true,
-  },
-  {
     id: 'RAG',
-    label: 'Kiểm tra hợp đồng',
+    label: 'Hợp đồng & Cố vấn',
     shortLabel: 'Hợp đồng',
+    group: 'FLOW',
     icon: FileSearch,
     mobilePrimary: true,
   },
   {
     id: 'ASSISTANT',
-    label: 'Cố vấn & Trình báo',
-    shortLabel: 'Cố vấn',
-    icon: Scale,
+    label: 'Ứng cứu & Trình báo',
+    shortLabel: 'Ứng cứu',
+    group: 'FLOW',
+    icon: Siren,
+    mobilePrimary: true,
+  },
+  {
+    id: 'FINANCE',
+    label: 'Ví & Sao kê chi tiêu',
+    shortLabel: 'Ví & Chi tiêu',
+    group: 'WALLET',
+    icon: Wallet,
     mobilePrimary: true,
   },
   {
     id: 'PRIVACY',
     label: 'Quyền riêng tư',
     shortLabel: 'Bảo mật',
+    group: 'WALLET',
     icon: Lock,
     mobilePrimary: false,
   },
@@ -124,37 +131,78 @@ export function AppShell({
           </button>
         </div>
 
-        <nav className="flex-1 px-3 py-4 space-y-1" aria-label="Điều hướng chính">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onTabChange(item.id)}
-                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-finguard-plum ${
-                  isActive
-                    ? 'bg-finguard-plumWash text-finguard-plum font-semibold'
-                    : 'text-finguard-muted hover:bg-finguard-canvas hover:text-finguard-ink'
-                }`}
-              >
-                <span className="flex items-center gap-3">
-                  <Icon
-                    className={`w-4 h-4 shrink-0 ${
-                      isActive ? 'text-finguard-plum' : 'text-finguard-muted'
-                    }`}
-                  />
-                  <span>{item.label}</span>
-                </span>
-                {item.id === 'FINANCE' && anomalyCount > 0 && (
-                  <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-finguard-alert text-white text-xs font-semibold tabular-nums">
-                    {anomalyCount}
+        <nav className="flex-1 px-3 py-4 space-y-5 overflow-y-auto" aria-label="Điều hướng chính">
+          <div className="space-y-1">
+            <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-finguard-muted/80">
+              Lá chắn hành động
+            </div>
+            {NAV_ITEMS.filter((i) => i.group === 'FLOW').map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onTabChange(item.id)}
+                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-finguard-plum ${
+                    isActive
+                      ? 'bg-finguard-plumWash text-finguard-plum font-semibold'
+                      : 'text-finguard-muted hover:bg-finguard-canvas hover:text-finguard-ink'
+                  }`}
+                >
+                  <span className="flex items-center gap-3">
+                    <Icon
+                      className={`w-4 h-4 shrink-0 ${
+                        isActive ? 'text-finguard-plum' : 'text-finguard-muted'
+                      }`}
+                    />
+                    <span>{item.label}</span>
                   </span>
-                )}
-              </button>
-            );
-          })}
+                  {item.id === 'ASSISTANT' && anomalyCount > 0 && (
+                    <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-finguard-alert text-white text-xs font-semibold tabular-nums">
+                      {anomalyCount}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="space-y-1">
+            <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-finguard-muted/80">
+              Ví &amp; Bảo mật
+            </div>
+            {NAV_ITEMS.filter((i) => i.group === 'WALLET').map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onTabChange(item.id)}
+                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-finguard-plum ${
+                    isActive
+                      ? 'bg-finguard-plumWash text-finguard-plum font-semibold'
+                      : 'text-finguard-muted hover:bg-finguard-canvas hover:text-finguard-ink'
+                  }`}
+                >
+                  <span className="flex items-center gap-3">
+                    <Icon
+                      className={`w-4 h-4 shrink-0 ${
+                        isActive ? 'text-finguard-plum' : 'text-finguard-muted'
+                      }`}
+                    />
+                    <span>{item.label}</span>
+                  </span>
+                  {item.id === 'FINANCE' && anomalyCount > 0 && (
+                    <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-finguard-warn text-white text-xs font-semibold tabular-nums">
+                      {anomalyCount}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </nav>
 
         {/* Persona & Shield Summary Footer */}
