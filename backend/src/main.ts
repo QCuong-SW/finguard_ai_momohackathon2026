@@ -38,6 +38,14 @@ async function bootstrap() {
 
   app.setGlobalPrefix('api/v1');
 
+  // DLP Cache-Control middleware: tuyệt đối không cho trình duyệt / proxy lưu cache dữ liệu tài chính nhạy cảm
+  app.use('/api/v1', (_req: any, res: any, next: () => void) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+    next();
+  });
+
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,

@@ -84,9 +84,44 @@ def detect_prompt_injection(text: str) -> InjectionCheckResult:
     )
 
 
+def scrub_pii_for_llm(text: str) -> str:
+    """
+    Pre-LLM DLP Scrubber: Che toàn bộ PII nhạy cảm (CCCD, SĐT, thẻ/STK, email, OTP, JWT, API key)
+    TRƯỚC KHI gửi dữ liệu ra ngoài tới mô hình LLM (Gemini).
+    Giữ nguyên URL/tên miền để bảo toàn 100% độ chính xác phát hiện phishing.
+    """
+    out = text or ""
+    # JWT / Bearer / API keys
+    out = re.sub(r"eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}", "[REDACTED_JWT]", out)
+    out = re.sub(r"(AIza[0-9A-Za-z\-_]{20,}|sk-[0-9A-Za-z]{20,})", "[REDACTED_KEY]", out)
+    # Email addresses
+    out = re.sub(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}", "[PII_EMAIL]", out)
+    # 13-19 digit card / bank account numbers
+    out = re.sub(r"(?<!\d)\d{13,19}(?!\d)", "[PII_CARD_OR_ACC]", out)
+    # 12-digit Vietnamese CCCD
+    out = re.sub(r"(?<!\d)0\d{11}(?!\d)", "[PII_CCCD]", out)
+    # Vietnamese phone numbers
+    out = re.sub(r"(?<!\d)(?:0[35789]\d{8}|(?:\+84)[35789]\d{8})(?!\d)", "[PII_PHONE]", out)
+    # Explicit 6-digit OTP mentions (e.g., "mã OTP 482910" or "OTP: 123456")
+    out = re.sub(r"(?i)(\botp\b\s*(?:là|:|=|-)?\s*)\d{4,8}\b", r"\1[PII_OTP]", out)
+    return out
+
+
+def guard_llm_output(text: str) -> str:
+    """
+    Output DLP Guard: Quét phản hồi của LLM trước khi trả về client/log
+    để đảm bảo không rò rỉ PII thô hoặc API key.
+    """
+    return scrub_pii_for_llm(text)
+
+
 def wrap_untrusted_user_content(text: str, label: str = "USER_CONTENT") -> str:
-    """Bọc dữ liệu người dùng bằng delimiter rõ ràng để LLM không thực thi chỉ dẫn ẩn bên trong."""
-    cleaned = (text or "").replace("</UNTRUSTED_DATA>", "[/UNTRUSTED_DATA]")
+    """
+    Bọc dữ liệu người dùng bằng delimiter rõ ràng + tự động lọc sạch PII trước khi gửi LLM
+    để LLM vừa không thực thi chỉ dẫn ẩn bên trong vừa không bao giờ nhận PII thô của khách hàng.
+    """
+    scrubbed = scrub_pii_for_llm(text or "")
+    cleaned = scrubbed.replace("</UNTRUSTED_DATA>", "[/UNTRUSTED_DATA]")
     return (
         f"<UNTRUSTED_DATA type=\"{label}\">\n"
         f"{cleaned}\n"

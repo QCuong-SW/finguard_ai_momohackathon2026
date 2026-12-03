@@ -1,5 +1,6 @@
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, CreateDateColumn } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
+import { EncryptedTextTransformer } from '../../../common/utils/crypto-dlp.util';
 
 @Entity('incident_reports')
 export class IncidentReport {
@@ -22,7 +23,7 @@ export class IncidentReport {
   @Column('numeric', { precision: 15, scale: 2, default: 0 })
   total_financial_loss: number;
 
-  @Column({ type: 'text', nullable: true })
+  @Column({ type: 'text', nullable: true, transformer: EncryptedTextTransformer })
   executive_summary: string;
 
   @Column('jsonb', { default: [] })

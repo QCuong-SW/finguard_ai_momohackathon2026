@@ -125,3 +125,34 @@ test('IncidentsService generates valid Vietnamese PDF and escapes HTML against X
   assert.ok(!html.includes('<script>alert(1)</script>'));
   assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
 });
+
+test('DLP AES-256-GCM encrypts/decrypts sensitive DB columns and detects tampering', () => {
+  const {
+    encryptSensitiveText,
+    decryptSensitiveText,
+    redactSensitiveForLog,
+  } = require('../dist/common/utils/crypto-dlp.util');
+
+  const secret = 'Hợp đồng vay 30.000.000đ của Nguyễn Văn A - CCCD 079201012345';
+  const enc = encryptSensitiveText(secret);
+  assert.ok(enc.startsWith('enc:v1:'), 'Ciphertext must start with enc:v1:');
+  assert.ok(!enc.includes('079201012345'), 'Ciphertext must never contain plaintext');
+  assert.equal(decryptSensitiveText(enc), secret);
+
+  // Tampered ciphertext must fail authentication tag cleanly
+  const tampered = enc.slice(0, -4) + 'AAAA';
+  assert.equal(decryptSensitiveText(tampered), '[KHÔNG THỂ GIẢI MÃ DỮ LIỆU]');
+
+  // Legacy plaintext compatibility
+  assert.equal(decryptSensitiveText('legacy plain text'), 'legacy plain text');
+
+  // Log redaction strips phone, CCCD, card, email, JWT, API keys
+  const rawLog =
+    'User demo@finguard.vn phone 0912345678 cccd 079201012345 card 4532015112830366 Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.abc1234567890';
+  const safeLog = redactSensitiveForLog(rawLog);
+  assert.ok(!safeLog.includes('demo@finguard.vn'));
+  assert.ok(!safeLog.includes('0912345678'));
+  assert.ok(!safeLog.includes('079201012345'));
+  assert.ok(!safeLog.includes('4532015112830366'));
+  assert.ok(!safeLog.includes('eyJhbGci'));
+});

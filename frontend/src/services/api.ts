@@ -34,20 +34,16 @@ export function setUseMockMode(enabled: boolean): void {
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
   timeout: 30000,
+  withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
-apiClient.interceptors.request.use((config) => {
-  if (typeof window !== 'undefined') {
-    const token = window.localStorage.getItem('finguard_jwt');
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-  }
-  return config;
-});
+// Dọn sạch token cũ trong localStorage (nếu có) — phiên bảo mật giờ dùng HttpOnly Cookie chống XSS
+if (typeof window !== 'undefined') {
+  window.localStorage.removeItem('finguard_jwt');
+}
 
 function buildDynamicMockScam(
   type: 'TEXT' | 'IMAGE' | 'URL',
@@ -538,12 +534,9 @@ export const apiService = {
     await apiClient.delete('/privacy/my-data');
   },
 
-  // 6. Xác thực tài khoản & Hồ sơ cá nhân (JWT Auth)
+  // 6. Xác thực tài khoản & Hồ sơ cá nhân (HttpOnly Session Cookie)
   async login(email: string, password: string): Promise<{ user: { id: string; email: string; full_name: string }; token: string }> {
     const res = await apiClient.post('/auth/login', { email, password });
-    if (typeof window !== 'undefined' && res.data?.token) {
-      window.localStorage.setItem('finguard_jwt', res.data.token);
-    }
     return res.data;
   },
 
@@ -555,17 +548,11 @@ export const apiService = {
     safe_spending_limit?: number;
   }): Promise<{ user: { id: string; email: string; full_name: string }; token: string }> {
     const res = await apiClient.post('/auth/register', payload);
-    if (typeof window !== 'undefined' && res.data?.token) {
-      window.localStorage.setItem('finguard_jwt', res.data.token);
-    }
     return res.data;
   },
 
   async demoLogin(): Promise<{ user: { id: string; email: string; full_name: string }; token: string; is_demo?: boolean }> {
     const res = await apiClient.post('/auth/demo');
-    if (typeof window !== 'undefined' && res.data?.token) {
-      window.localStorage.setItem('finguard_jwt', res.data.token);
-    }
     return res.data;
   },
 
@@ -582,29 +569,19 @@ export const apiService = {
       };
     }
     if (typeof window === 'undefined') return null;
-    const existing = window.localStorage.getItem('finguard_jwt');
-    if (!existing) return null;
     try {
       const res = await apiClient.get('/auth/me');
       if (res.data?.id) return res.data;
       return null;
     } catch {
-      window.localStorage.removeItem('finguard_jwt');
       return null;
     }
   },
 
   async ensureSession(): Promise<boolean> {
     if (runtimeUseMock || typeof window === 'undefined') return true;
-    const existing = window.localStorage.getItem('finguard_jwt');
-    if (existing) {
-      try {
-        await apiClient.get('/auth/me');
-        return true;
-      } catch {
-        window.localStorage.removeItem('finguard_jwt');
-      }
-    }
+    const me = await this.checkSession();
+    if (me) return true;
     try {
       await this.demoLogin();
       return true;
@@ -616,6 +593,9 @@ export const apiService = {
   logout(): void {
     if (typeof window !== 'undefined') {
       window.localStorage.removeItem('finguard_jwt');
+    }
+    if (!runtimeUseMock) {
+      apiClient.post('/auth/logout').catch(() => {});
     }
   },
 

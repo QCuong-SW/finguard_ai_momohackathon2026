@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { randomUUID } from 'crypto';
+import { redactSensitiveForLog } from '../utils/crypto-dlp.util';
 
 /**
  * Global Exception Filter chuẩn Production:
@@ -40,10 +41,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
       }
     } else {
       const errName = exception instanceof Error ? exception.name : 'UnknownError';
-      const errMsg = exception instanceof Error ? exception.message : String(exception);
-      this.logger.error(
-        `[${requestId}] ${request.method} ${request.url} -> ${errName}: ${errMsg}`,
+      const errMsg = redactSensitiveForLog(
+        exception instanceof Error ? exception.message : String(exception),
       );
+      const safeUrl = redactSensitiveForLog(request.url || '');
+      this.logger.error(`[${requestId}] ${request.method} ${safeUrl} -> ${errName}: ${errMsg}`);
     }
 
     response.status(status).json({

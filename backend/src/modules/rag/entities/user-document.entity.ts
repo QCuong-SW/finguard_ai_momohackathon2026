@@ -1,5 +1,6 @@
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, CreateDateColumn } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
+import { EncryptedTextTransformer } from '../../../common/utils/crypto-dlp.util';
 
 @Entity('user_documents')
 export class UserDocument {
@@ -34,7 +35,7 @@ export class UserDocument {
   @Column({ type: 'text', nullable: true })
   summary: string;
 
-  @Column({ type: 'text', nullable: true })
+  @Column({ type: 'text', nullable: true, transformer: EncryptedTextTransformer })
   raw_text_masked: string;
 
   @Column('jsonb', { default: [] })

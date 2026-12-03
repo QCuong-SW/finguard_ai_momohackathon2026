@@ -1,5 +1,6 @@
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, CreateDateColumn } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
+import { EncryptedTextTransformer } from '../../../common/utils/crypto-dlp.util';
 
 @Entity('scam_scans')
 export class ScamScan {
@@ -16,7 +17,7 @@ export class ScamScan {
   @Column()
   input_type: string; // TEXT, IMAGE, URL
 
-  @Column({ type: 'text' })
+  @Column({ type: 'text', transformer: EncryptedTextTransformer })
   original_content_masked: string;
 
   @Column('int')
