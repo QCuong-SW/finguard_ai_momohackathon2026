@@ -77,7 +77,6 @@ export function ScamScannerView({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const presets = apiService.getScamPresets();
   const piiCheck = sanitizePiiPreview(inputText);
 
   const numericAmount = Number(amount) || 0;
@@ -579,32 +578,6 @@ export function ScamScannerView({
             </span>
           </button>
         </div>
-
-        {/* Quick Scan Presets when in QUICK_SCAN mode */}
-        {mode === 'QUICK_SCAN' && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-finguard-border">
-            <span className="text-[11px] text-finguard-muted mr-1">
-              Mẫu nhanh:
-            </span>
-            {presets.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                disabled={isScanning}
-                onClick={() => {
-                  setInputText(p.content);
-                  void runCombinedShield({
-                    rawContent: p.content,
-                    forcedType: p.type as 'TEXT' | 'URL',
-                  });
-                }}
-                className="px-2.5 py-1 rounded-full bg-finguard-canvas hover:bg-finguard-plumWash border border-finguard-border text-[11px] font-medium text-finguard-ink hover:text-finguard-plum transition-colors"
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-        )}
 
         {/* Privacy auto-mask notice */}
         {piiCheck.maskedCount > 0 && (

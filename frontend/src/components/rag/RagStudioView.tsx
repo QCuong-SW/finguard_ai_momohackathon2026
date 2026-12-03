@@ -3,11 +3,11 @@
 import React, { useEffect, useState, useRef } from 'react';
 import {
   UploadCloud,
-  FileCheck2,
   Scale,
   FileSearch,
   ArrowRight,
   ShieldCheck,
+  FileUp,
 } from 'lucide-react';
 import { apiService } from '@/services/api';
 import { DocumentViewer } from './DocumentViewer';
@@ -65,41 +65,19 @@ export function RagStudioView({
   onDocAnalyzed,
   onAdvisorOptionChosen,
 }: RagStudioViewProps) {
-  const library = apiService.getKnowledgeLibrary();
   const [step, setStep] = useState<'CONTRACT' | 'ADVISOR'>(initialStep);
   const [analyzing, setAnalyzing] = useState(false);
+  const [isDragOver, setIsDragOver] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [queuedQuestion, setQueuedQuestion] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const selectedDoc = activeDoc || library[0].sample_result;
-  const extractedAmount = extractAmountFromSummary(selectedDoc.summary);
-  const inferredAction = inferActionFromDocType(selectedDoc.doc_type);
-
-  const handleAnalyzeSample = async (item: (typeof library)[number]) => {
-    setUploadError(null);
-    setAnalyzing(true);
-    try {
-      const sampleText = [
-        item.sample_result.summary,
-        ...item.sample_result.hidden_traps.map(
-          (t) => `${t.category} (${t.page_ref || ''}): ${t.clause_snippet}`
-        ),
-      ].join('\n');
-      const result = await apiService.analyzeDocument(
-        item.sample_result.document_name,
-        sampleText
-      );
-      onDocAnalyzed({
-        ...result,
-        document_id: item.sample_result.document_id,
-      });
-    } catch {
-      onDocAnalyzed(item.sample_result);
-    } finally {
-      setAnalyzing(false);
-    }
-  };
+  const extractedAmount = activeDoc
+    ? extractAmountFromSummary(activeDoc.summary)
+    : undefined;
+  const inferredAction = activeDoc
+    ? inferActionFromDocType(activeDoc.doc_type)
+    : 'BORROWING';
 
   const handleUploadRealFile = async (file: File) => {
     setUploadError(null);
@@ -152,14 +130,19 @@ export function RagStudioView({
   return (
     <div
       className="space-y-5"
-      onDragOver={(e) => e.preventDefault()}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setIsDragOver(true);
+      }}
+      onDragLeave={() => setIsDragOver(false)}
       onDrop={(e) => {
         e.preventDefault();
+        setIsDragOver(false);
         const f = e.dataTransfer.files?.[0];
         if (f) void handleUploadRealFile(f);
       }}
     >
-      {/* Header + 2-Step Journey Switcher */}
+      {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
         <div>
           <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-finguard-plum mb-1">
@@ -226,7 +209,9 @@ export function RagStudioView({
               <span>Bước 1: Soi bẫy điều khoản &amp; lãi suất</span>
             </div>
             <div className="text-[11px] text-finguard-muted truncate mt-0.5">
-              Đang xem: {selectedDoc.document_name} ({selectedDoc.hidden_traps.length} cảnh báo)
+              {activeDoc
+                ? `Đang xem: ${activeDoc.document_name} (${activeDoc.hidden_traps.length} cảnh báo)`
+                : 'Tải lên, kéo thả hoặc bấm Ctrl+V dán ảnh/tệp hợp đồng'}
             </div>
           </div>
         </button>
@@ -282,79 +267,93 @@ export function RagStudioView({
 
       {step === 'CONTRACT' ? (
         <div key="step-contract" className="animate-fade-slide-up space-y-5">
-          {/* 1-Click Sample Switcher */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-finguard-muted">Hợp đồng mẫu:</span>
-            {library.map((item) => {
-              const isSelected =
-                selectedDoc.document_id === item.sample_result.document_id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  disabled={analyzing}
-                  onClick={() => void handleAnalyzeSample(item)}
-                  className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-medium transition-colors ${
-                    isSelected
-                      ? 'border-finguard-plum bg-finguard-plumWash text-finguard-plum font-semibold'
-                      : 'border-finguard-border bg-finguard-paper text-finguard-ink hover:bg-finguard-canvas'
-                  }`}
-                >
-                  {isSelected && <FileCheck2 className="w-3.5 h-3.5 shrink-0" />}
-                  <span>{item.title}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Compact Summary + Flow Bridge CTA to Step 2 */}
-          <DocumentViewer document={selectedDoc} />
-
-          <div className="rounded-xl bg-finguard-plumWash/55 border border-finguard-plum/25 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="text-xs text-finguard-ink">
-              <strong className="text-finguard-plum">
-                Tiếp nối Bước 2:
-              </strong>{' '}
-              Kiểm tra xem khoản cam kết trong{' '}
-              <span className="font-semibold">{selectedDoc.document_name}</span>{' '}
-              có vượt ngưỡng an toàn và làm ảnh hưởng quỹ dự phòng của bạn không.
-            </div>
+          {!activeDoc && !analyzing ? (
+            /* Clean Production Empty Upload / Paste Dropzone */
             <button
               type="button"
-              onClick={() => setStep('ADVISOR')}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-finguard-plum hover:bg-finguard-plumHover text-white text-xs font-semibold whitespace-nowrap transition-colors self-start sm:self-auto"
+              onClick={() => fileRef.current?.click()}
+              className={`w-full rounded-2xl border-2 border-dashed p-10 sm:p-14 text-center flex flex-col items-center justify-center gap-3 transition-colors ${
+                isDragOver
+                  ? 'border-finguard-plum bg-finguard-plumWash/30'
+                  : 'border-finguard-border bg-finguard-paper hover:border-finguard-plum/50 hover:bg-finguard-canvas/60'
+              }`}
             >
-              <Scale className="w-3.5 h-3.5" />
-              <span>Tính tác động lên ví của tôi</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <span className="w-12 h-12 rounded-2xl bg-finguard-plumWash text-finguard-plum inline-flex items-center justify-center">
+                <FileUp className="w-6 h-6" />
+              </span>
+              <div className="space-y-1 max-w-md">
+                <div className="text-sm sm:text-base font-bold text-finguard-ink">
+                  Tải hợp đồng lên, kéo thả tệp hoặc bấm Ctrl+V dán ảnh chụp
+                </div>
+                <p className="text-xs text-finguard-muted leading-relaxed">
+                  Hỗ trợ Word (.docx), Excel (.xlsx/.csv), PDF, PowerPoint (.pptx), Văn bản (.txt/.md) và Ảnh chụp (tối đa 15MB). Tệp xử lý trực tiếp trên bộ nhớ tạm.
+                </p>
+              </div>
+              <span className="mt-1 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-finguard-plum text-white text-xs font-semibold">
+                <UploadCloud className="w-4 h-4" />
+                <span>Chọn tệp từ thiết bị</span>
+              </span>
             </button>
-          </div>
+          ) : (
+            activeDoc &&
+            !analyzing && (
+              <>
+                <DocumentViewer document={activeDoc} />
 
-          {/* Main Workspace: Hidden Traps (Left) + Instant Q&A (Right) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            <div className="lg:col-span-6">
-              <TrapAlertList
-                traps={selectedDoc.hidden_traps}
-                onAskAboutTrap={handleAskAboutTrap}
-              />
-            </div>
-            <div className="lg:col-span-6">
-              <DocChatBox
-                document={selectedDoc}
-                externalPrompt={queuedQuestion}
-                onConsumeExternalPrompt={() => setQueuedQuestion(null)}
-              />
-            </div>
-          </div>
+                <div className="rounded-xl bg-finguard-plumWash/55 border border-finguard-plum/25 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="text-xs text-finguard-ink">
+                    <strong className="text-finguard-plum">
+                      Tiếp nối Bước 2:
+                    </strong>{' '}
+                    Kiểm tra xem khoản cam kết trong{' '}
+                    <span className="font-semibold">
+                      {activeDoc.document_name}
+                    </span>{' '}
+                    có vượt ngưỡng an toàn và làm ảnh hưởng quỹ dự phòng của bạn không.
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setStep('ADVISOR')}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-finguard-plum hover:bg-finguard-plumHover text-white text-xs font-semibold whitespace-nowrap transition-colors self-start sm:self-auto"
+                  >
+                    <Scale className="w-3.5 h-3.5" />
+                    <span>Tính tác động lên ví của tôi</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                {/* Main Workspace: Hidden Traps (Left) + Instant Q&A (Right) */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                  <div className="lg:col-span-6">
+                    <TrapAlertList
+                      traps={activeDoc.hidden_traps}
+                      onAskAboutTrap={handleAskAboutTrap}
+                    />
+                  </div>
+                  <div className="lg:col-span-6">
+                    <DocChatBox
+                      document={activeDoc}
+                      externalPrompt={queuedQuestion}
+                      onConsumeExternalPrompt={() => setQueuedQuestion(null)}
+                    />
+                  </div>
+                </div>
+              </>
+            )
+          )}
         </div>
       ) : (
         <div key="step-advisor" className="animate-fade-slide-up space-y-4">
           <DecisionAdvisorCard
             persona={persona}
-            linkedDocName={selectedDoc.document_name}
+            linkedDocName={activeDoc?.document_name || null}
             initialAmount={extractedAmount}
             initialAction={inferredAction}
-            initialNotes={`Đánh giá khả năng chi trả cho hợp đồng ${selectedDoc.document_name} (${selectedDoc.hidden_traps.length} điều khoản cảnh báo)`}
+            initialNotes={
+              activeDoc
+                ? `Đánh giá khả năng chi trả cho hợp đồng ${activeDoc.document_name} (${activeDoc.hidden_traps.length} điều khoản cảnh báo)`
+                : undefined
+            }
             onSelectOption={onAdvisorOptionChosen}
           />
         </div>
