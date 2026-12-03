@@ -8,6 +8,8 @@ import {
   ArrowRight,
   ShieldCheck,
   FileUp,
+  CheckCircle2,
+  Lock,
 } from 'lucide-react';
 import { apiService } from '@/services/api';
 import { DocumentViewer } from './DocumentViewer';
@@ -65,8 +67,18 @@ export function RagStudioView({
   onDocAnalyzed,
   onAdvisorOptionChosen,
 }: RagStudioViewProps) {
-  const [step, setStep] = useState<'CONTRACT' | 'ADVISOR'>(initialStep);
+  const step1Done = Boolean(activeDoc);
+  const [step, setStep] = useState<'CONTRACT' | 'ADVISOR'>(
+    initialStep === 'ADVISOR' && step1Done ? 'ADVISOR' : 'CONTRACT'
+  );
   const [analyzing, setAnalyzing] = useState(false);
+
+  // Always return to Step 1 if document is cleared
+  useEffect(() => {
+    if (!activeDoc && step === 'ADVISOR') {
+      setStep('CONTRACT');
+    }
+  }, [activeDoc, step]);
   const [isDragOver, setIsDragOver] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [queuedQuestion, setQueuedQuestion] = useState<string | null>(null);
@@ -183,7 +195,7 @@ export function RagStudioView({
         </div>
       </div>
 
-      {/* Interactive 2-Step Flow Stepper */}
+      {/* Interactive 2-Step Flow Stepper (Step 2 unlocks after Step 1 is done) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <button
           type="button"
@@ -196,12 +208,14 @@ export function RagStudioView({
         >
           <span
             className={`w-7 h-7 rounded-full inline-flex items-center justify-center text-xs font-bold shrink-0 ${
-              step === 'CONTRACT'
+              step1Done
+                ? 'bg-finguard-safe text-white'
+                : step === 'CONTRACT'
                 ? 'bg-finguard-plum text-white'
                 : 'bg-finguard-canvas text-finguard-muted border border-finguard-border'
             }`}
           >
-            1
+            {step1Done ? <CheckCircle2 className="w-4 h-4" /> : '1'}
           </span>
           <div className="min-w-0">
             <div className="text-xs font-bold flex items-center gap-1.5">
@@ -210,7 +224,7 @@ export function RagStudioView({
             </div>
             <div className="text-[11px] text-finguard-muted truncate mt-0.5">
               {activeDoc
-                ? `Đang xem: ${activeDoc.document_name} (${activeDoc.hidden_traps.length} cảnh báo)`
+                ? `Hoàn tất: ${activeDoc.document_name} (${activeDoc.hidden_traps.length} cảnh báo)`
                 : 'Tải lên, kéo thả hoặc bấm Ctrl+V dán ảnh/tệp hợp đồng'}
             </div>
           </div>
@@ -218,21 +232,33 @@ export function RagStudioView({
 
         <button
           type="button"
-          onClick={() => setStep('ADVISOR')}
+          disabled={!step1Done}
+          onClick={() => {
+            if (step1Done) setStep('ADVISOR');
+          }}
+          title={
+            step1Done
+              ? 'Chuyển sang Bước 2: Cố vấn khả năng chi trả theo ví'
+              : 'Vui lòng hoàn thành Bước 1 trước khi sang Bước 2'
+          }
           className={`text-left rounded-xl border p-3.5 transition-colors flex items-center gap-3 ${
-            step === 'ADVISOR'
+            !step1Done
+              ? 'bg-finguard-canvas/80 border-finguard-border text-finguard-muted opacity-65 cursor-not-allowed'
+              : step === 'ADVISOR'
               ? 'bg-finguard-plumWash/70 border-finguard-plum text-finguard-plum'
               : 'bg-finguard-paper border-finguard-border text-finguard-ink hover:bg-finguard-canvas'
           }`}
         >
           <span
             className={`w-7 h-7 rounded-full inline-flex items-center justify-center text-xs font-bold shrink-0 ${
-              step === 'ADVISOR'
+              !step1Done
+                ? 'bg-finguard-canvas text-finguard-muted border border-finguard-border'
+                : step === 'ADVISOR'
                 ? 'bg-finguard-plum text-white'
-                : 'bg-finguard-canvas text-finguard-muted border border-finguard-border'
+                : 'bg-finguard-plumWash text-finguard-plum border border-finguard-plum/30'
             }`}
           >
-            2
+            {!step1Done ? <Lock className="w-3.5 h-3.5" /> : '2'}
           </span>
           <div className="min-w-0">
             <div className="text-xs font-bold flex items-center gap-1.5">
@@ -240,7 +266,9 @@ export function RagStudioView({
               <span>Bước 2: Cố vấn khả năng chi trả theo ví</span>
             </div>
             <div className="text-[11px] text-finguard-muted truncate mt-0.5">
-              Đối chiếu thu nhập, quỹ dự phòng &amp; quyết định Nên ký hay Dừng
+              {step1Done
+                ? 'Đã mở khóa · Đối chiếu thu nhập & quyết định Nên ký hay Dừng'
+                : 'Hoàn thành Bước 1 để mở khóa đối chiếu theo ví của bạn'}
             </div>
           </div>
         </button>
