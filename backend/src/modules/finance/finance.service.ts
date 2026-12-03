@@ -55,6 +55,31 @@ export class FinanceService {
     return filtered.slice(start, start + safeLimit);
   }
 
+  private getRiskPolicy(riskAppetite: string) {
+    if (riskAppetite === 'LOW') {
+      return {
+        budgetRatio: 0.6,
+        burnPaceThreshold: 10,
+        lateNightLimit: 1_000_000,
+        repeatSmallThreshold: 1,
+      };
+    }
+    if (riskAppetite === 'HIGH') {
+      return {
+        budgetRatio: 0.8,
+        burnPaceThreshold: 30,
+        lateNightLimit: 3_500_000,
+        repeatSmallThreshold: 3,
+      };
+    }
+    return {
+      budgetRatio: 0.7,
+      burnPaceThreshold: 20,
+      lateNightLimit: 2_000_000,
+      repeatSmallThreshold: 2,
+    };
+  }
+
   private async resolveSafeSpendingLimit(userId: string): Promise<{
     monthlyIncome: number;
     monthlyBudget: number;
@@ -62,32 +87,44 @@ export class FinanceService {
     riskAppetite: string;
     emergencyFundMonths: number;
     balance: number;
+    policy: {
+      budgetRatio: number;
+      burnPaceThreshold: number;
+      lateNightLimit: number;
+      repeatSmallThreshold: number;
+    };
   }> {
     if (this.personaRepo) {
       const dbPersona = await this.personaRepo.findOne({ where: { user_id: userId } });
       if (dbPersona) {
         const monthlyIncome = Number(dbPersona.monthly_income || 15_000_000);
         const safeSpendingLimit = Number(dbPersona.safe_spending_limit || 5_000_000);
-        const monthlyBudget = Math.max(Math.round(monthlyIncome * 0.7), 1_000_000);
+        const riskAppetite = dbPersona.risk_appetite || 'MODERATE';
+        const policy = this.getRiskPolicy(riskAppetite);
+        const monthlyBudget = Math.max(Math.round(monthlyIncome * policy.budgetRatio), 1_000_000);
         return {
           monthlyIncome,
           monthlyBudget,
           safeSpendingLimit,
-          riskAppetite: dbPersona.risk_appetite || 'MODERATE',
+          riskAppetite,
           emergencyFundMonths: Number(dbPersona.emergency_fund_months || 3),
           balance: monthlyIncome,
+          policy,
         };
       }
     }
 
     const p = this.memoryStore.getPersonaForUser(userId);
+    const riskAppetite = p.risk_appetite || 'MODERATE';
+    const policy = this.getRiskPolicy(riskAppetite);
     return {
       monthlyIncome: p.monthly_income,
-      monthlyBudget: p.monthly_budget || Math.round(p.monthly_income * 0.7),
+      monthlyBudget: Math.max(Math.round(p.monthly_income * policy.budgetRatio), 1_000_000),
       safeSpendingLimit: p.safe_spending_limit,
-      riskAppetite: p.risk_appetite,
+      riskAppetite,
       emergencyFundMonths: Math.max(1, Math.round(p.emergency_fund / Math.max(1, p.monthly_income * 0.5))),
       balance: p.balance,
+      policy,
     };
   }
 
@@ -114,10 +151,10 @@ export class FinanceService {
     if (dto.amount >= persona.safeSpendingLimit && persona.safeSpendingLimit > 0) {
       isAnomaly = true;
       anomalyReason = `Số tiền ${dto.amount.toLocaleString('vi-VN')}đ vượt ngưỡng an toàn ${persona.safeSpendingLimit.toLocaleString('vi-VN')}đ/giao dịch của hồ sơ cá nhân.`;
-    } else if (hour < 5 && dto.amount >= 2_000_000) {
+    } else if (hour < 5 && dto.amount >= persona.policy.lateNightLimit) {
       isAnomaly = true;
-      anomalyReason = `Giao dịch số tiền lớn phát sinh vào khung giờ đêm muộn (${hour}:00), lệch chuẩn lịch sử sinh hoạt.`;
-    } else if (sameRecipientCount >= 2 && dto.amount <= 200_000) {
+      anomalyReason = `Giao dịch đêm muộn (${hour}:00) từ ${persona.policy.lateNightLimit.toLocaleString('vi-VN')}đ trở lên theo chế độ bảo vệ của bạn.`;
+    } else if (sameRecipientCount >= persona.policy.repeatSmallThreshold && dto.amount <= 200_000) {
       isAnomaly = true;
       anomalyReason = 'Phát hiện giao dịch lặp lại nhiều lần với số tiền nhỏ cố định tới cùng một đơn vị nhận.';
     }
@@ -308,9 +345,9 @@ export class FinanceService {
     if (budgetSpentPercent >= 100) {
       burnStatus = 'OVER_BUDGET';
       burnMessage = `Cảnh báo đỏ: Bạn đã vượt ngân sách tháng (${budgetSpentPercent}%)!`;
-    } else if (budgetSpentPercent - daysPassedPercent >= 20) {
+    } else if (budgetSpentPercent - daysPassedPercent >= persona.policy.burnPaceThreshold) {
       burnStatus = 'FAST_BURN_WARNING';
-      burnMessage = `Bạn đã tiêu hết ${budgetSpentPercent}% ngân sách tháng dù mới qua ${today.getDate()}/${daysInMonth} ngày!`;
+      burnMessage = `Bạn đã tiêu hết ${budgetSpentPercent}% ngân sách tháng dù mới qua ${today.getDate()}/${daysInMonth} ngày (ngưỡng cảnh báo ${persona.policy.burnPaceThreshold}% theo hồ sơ cá nhân).`;
     }
 
     const anomalyCount = recentTransactions.filter(

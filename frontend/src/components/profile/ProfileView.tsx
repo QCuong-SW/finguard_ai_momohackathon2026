@@ -4,18 +4,13 @@ import React, { useEffect, useState } from 'react';
 import {
   User,
   Mail,
-  Phone,
-  CreditCard,
   ShieldCheck,
-  Wallet,
   Save,
   LogOut,
-  Lock,
-  Activity,
   CheckCircle2,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { formatVnd } from '@/lib/format';
-import { SensitiveValue } from '@/components/privacy/SensitiveFieldContext';
 import type {
   ActiveTab,
   FinancialHealthData,
@@ -40,22 +35,30 @@ interface ProfileViewProps {
 const RISK_OPTIONS: {
   value: 'LOW' | 'MODERATE' | 'HIGH';
   title: string;
-  desc: string;
+  budgetPct: string;
+  paceWarn: string;
+  nightLimit: string;
 }[] = [
   {
     value: 'LOW',
     title: 'An toàn tối đa',
-    desc: 'Cảnh báo sớm với mọi khoản chi lớn và ưu tiên giữ quỹ dự phòng cao.',
+    budgetPct: 'Ngân sách 60% thu nhập',
+    paceWarn: 'Cảnh báo khi vượt tiến độ ≥ 10%',
+    nightLimit: 'Cảnh báo giao dịch đêm ≥ 1 triệu',
   },
   {
     value: 'MODERATE',
     title: 'Thận trọng vừa phải',
-    desc: 'Cân bằng giữa chi tiêu linh hoạt và kiểm soát rủi ro tài chính.',
+    budgetPct: 'Ngân sách 70% thu nhập',
+    paceWarn: 'Cảnh báo khi vượt tiến độ ≥ 20%',
+    nightLimit: 'Cảnh báo giao dịch đêm ≥ 2 triệu',
   },
   {
     value: 'HIGH',
     title: 'Chủ động tăng trưởng',
-    desc: 'Cho phép biên độ chi tiêu & đầu tư rộng hơn, cảnh báo khi vượt ngưỡng.',
+    budgetPct: 'Ngân sách 80% thu nhập',
+    paceWarn: 'Cảnh báo khi vượt tiến độ ≥ 30%',
+    nightLimit: 'Cảnh báo giao dịch đêm ≥ 3,5 triệu',
   },
 ];
 
@@ -67,11 +70,8 @@ function getInitials(name: string): string {
 
 export function ProfileView({
   persona,
-  financeData,
-  scanCount,
   onUpdateProfile,
   onLogout,
-  onNavigate,
 }: ProfileViewProps) {
   const [fullName, setFullName] = useState(persona.full_name || '');
   const [monthlyIncome, setMonthlyIncome] = useState(
@@ -96,6 +96,13 @@ export function ProfileView({
     setEmergencyMonths(String(persona.emergency_fund_months || 3));
     setRiskAppetite(persona.risk_appetite || 'MODERATE');
   }, [persona]);
+
+  const previewBudgetRatio =
+    riskAppetite === 'LOW' ? 0.6 : riskAppetite === 'HIGH' ? 0.8 : 0.7;
+  const previewBudget = Math.max(
+    1000000,
+    Math.round((Number(monthlyIncome) || 0) * previewBudgetRatio)
+  );
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -122,7 +129,7 @@ export function ProfileView({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="max-w-3xl space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
@@ -130,284 +137,180 @@ export function ProfileView({
             Hồ sơ khách hàng
           </h1>
           <p className="text-xs sm:text-sm text-finguard-muted mt-0.5">
-            Quản lý thông tin tài khoản, hạn mức bảo vệ và hồ sơ tài chính dùng để AI cá nhân hóa cảnh báo.
+            Chỉ lưu các thông tin cần thiết để cá nhân hóa ngưỡng cảnh báo giao dịch và cố vấn tài chính AI.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={onLogout}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-finguard-alert/30 bg-finguard-alertWash/60 hover:bg-finguard-alertWash text-xs font-semibold text-finguard-alert transition-colors"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            <span>Đăng xuất</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onLogout}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-finguard-alert/30 bg-finguard-alertWash/60 hover:bg-finguard-alertWash text-xs font-semibold text-finguard-alert transition-colors self-start sm:self-auto"
+        >
+          <LogOut className="w-3.5 h-3.5" />
+          <span>Đăng xuất</span>
+        </button>
       </div>
 
-      {/* Customer Identity Hero Card */}
-      <section className="rounded-2xl bg-finguard-paper border border-finguard-border p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-5">
+      {/* Minimal Essential Identity Card */}
+      <section className="rounded-2xl bg-finguard-paper border border-finguard-border p-5 flex items-center justify-between gap-4">
         <div className="flex items-center gap-4 min-w-0">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#a50064] to-[#68003f] text-white font-bold text-xl flex items-center justify-center shrink-0 shadow-sm">
+          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#a50064] to-[#68003f] text-white font-bold text-lg flex items-center justify-center shrink-0">
             {getInitials(persona.full_name)}
           </div>
           <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-lg font-bold text-finguard-ink truncate">
-                {persona.full_name}
-              </h2>
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-finguard-safeWash text-finguard-safe text-[11px] font-semibold">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Đã bật lá chắn AI</span>
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-finguard-muted">
-              {persona.email && (
-                <span className="inline-flex items-center gap-1.5">
-                  <Mail className="w-3.5 h-3.5 text-finguard-plum" />
-                  <span>{persona.email}</span>
-                </span>
-              )}
-              <span className="inline-flex items-center gap-1.5">
-                <Phone className="w-3.5 h-3.5 text-finguard-muted" />
-                <SensitiveValue
-                  fieldId="profile_phone"
-                  value={persona.unmasked_phone || persona.masked_phone}
-                  maskedValue={persona.masked_phone}
-                  defaultMasked
-                  label="số điện thoại"
-                  textClassName="text-xs text-finguard-ink"
-                  compact
-                />
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <CreditCard className="w-3.5 h-3.5 text-finguard-muted" />
-                <SensitiveValue
-                  fieldId="finance_account"
-                  value={persona.unmasked_account || '1903 8821 4756'}
-                  maskedValue={persona.masked_account}
-                  defaultMasked
-                  label="tài khoản liên kết"
-                  textClassName="text-xs text-finguard-ink"
-                  compact
-                />
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3 shrink-0">
-          <div className="rounded-xl bg-finguard-canvas border border-finguard-border px-4 py-2.5 text-center">
-            <div className="text-lg font-bold text-finguard-plum tabular-nums">
-              {financeData.recent_transactions.length}
-            </div>
-            <div className="text-[11px] text-finguard-muted">Giao dịch theo dõi</div>
-          </div>
-          <div className="rounded-xl bg-finguard-canvas border border-finguard-border px-4 py-2.5 text-center">
-            <div className="text-lg font-bold text-finguard-safe tabular-nums">
-              {scanCount}
-            </div>
-            <div className="text-[11px] text-finguard-muted">Lần quét rủi ro AI</div>
-          </div>
-        </div>
-      </section>
-
-      {/* Main Grid: Editable Profile Form (Left) + Financial Summary & Shortcuts (Right) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Editable Profile Form */}
-        <form
-          onSubmit={handleSave}
-          className="lg:col-span-8 rounded-2xl bg-finguard-paper border border-finguard-border p-5 sm:p-6 space-y-5"
-        >
-          <div className="flex items-center justify-between gap-2 pb-3 border-b border-finguard-border">
-            <div className="flex items-center gap-2">
-              <User className="w-4 h-4 text-finguard-plum" />
-              <h3 className="text-sm sm:text-base font-bold text-finguard-ink">
-                Thông tin cá nhân &amp; Hạn mức bảo vệ
-              </h3>
-            </div>
-            {savedNotice && (
-              <span className="animate-pop-in inline-flex items-center gap-1 text-xs font-semibold text-finguard-safe">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Đã lưu vào hệ thống</span>
-              </span>
+            <h2 className="text-base sm:text-lg font-bold text-finguard-ink truncate">
+              {persona.full_name}
+            </h2>
+            {persona.email && (
+              <div className="inline-flex items-center gap-1.5 text-xs text-finguard-muted">
+                <Mail className="w-3.5 h-3.5 text-finguard-plum shrink-0" />
+                <span className="truncate">{persona.email}</span>
+              </div>
             )}
           </div>
+        </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5 sm:col-span-2">
-              <label className="text-xs font-medium text-finguard-ink">
-                Họ và tên hiển thị
-              </label>
-              <input
-                type="text"
-                required
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                className="w-full rounded-xl border border-finguard-border bg-finguard-canvas px-3.5 py-2.5 text-sm text-finguard-ink focus:outline-none focus:bg-finguard-paper focus:border-finguard-plum"
-              />
-            </div>
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-finguard-safeWash text-finguard-safe text-xs font-semibold shrink-0">
+          <ShieldCheck className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline">Đang bảo vệ</span>
+        </span>
+      </section>
 
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-finguard-ink">
-                Thu nhập hàng tháng (VNĐ)
-              </label>
-              <input
-                type="number"
-                min={1000000}
-                step={500000}
-                required
-                value={monthlyIncome}
-                onChange={(e) => setMonthlyIncome(e.target.value)}
-                className="w-full rounded-xl border border-finguard-border bg-finguard-canvas px-3.5 py-2.5 text-sm text-finguard-ink tabular-nums focus:outline-none focus:bg-finguard-paper focus:border-finguard-plum"
-              />
-            </div>
+      {/* Personalization Controls (Directly Drives Backend Radar & AI Advisor) */}
+      <form
+        onSubmit={handleSave}
+        className="rounded-2xl bg-finguard-paper border border-finguard-border p-5 sm:p-6 space-y-5"
+      >
+        <div className="flex items-center justify-between gap-2 pb-3 border-b border-finguard-border">
+          <div className="flex items-center gap-2">
+            <SlidersHorizontal className="w-4 h-4 text-finguard-plum" />
+            <h3 className="text-sm sm:text-base font-bold text-finguard-ink">
+              Cá nhân hóa lá chắn tài chính
+            </h3>
+          </div>
+          {savedNotice && (
+            <span className="animate-pop-in inline-flex items-center gap-1 text-xs font-semibold text-finguard-safe">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>Đã áp dụng vào hệ thống</span>
+            </span>
+          )}
+        </div>
 
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-finguard-ink">
-                Ngưỡng cảnh báo / giao dịch (VNĐ)
-              </label>
-              <input
-                type="number"
-                min={100000}
-                step={100000}
-                required
-                value={safeLimit}
-                onChange={(e) => setSafeLimit(e.target.value)}
-                className="w-full rounded-xl border border-finguard-border bg-finguard-canvas px-3.5 py-2.5 text-sm text-finguard-ink tabular-nums focus:outline-none focus:bg-finguard-paper focus:border-finguard-plum"
-              />
-            </div>
-
-            <div className="space-y-1.5 sm:col-span-2">
-              <label className="text-xs font-medium text-finguard-ink">
-                Mục tiêu quỹ dự phòng khẩn cấp (số tháng chi tiêu)
-              </label>
-              <input
-                type="number"
-                min={1}
-                max={24}
-                required
-                value={emergencyMonths}
-                onChange={(e) => setEmergencyMonths(e.target.value)}
-                className="w-full sm:w-48 rounded-xl border border-finguard-border bg-finguard-canvas px-3.5 py-2.5 text-sm text-finguard-ink tabular-nums focus:outline-none focus:bg-finguard-paper focus:border-finguard-plum"
-              />
-            </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="space-y-1.5 sm:col-span-2">
+            <label className="text-xs font-medium text-finguard-ink flex items-center gap-1.5">
+              <User className="w-3.5 h-3.5 text-finguard-muted" />
+              <span>Họ và tên</span>
+            </label>
+            <input
+              type="text"
+              required
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              className="w-full rounded-xl border border-finguard-border bg-finguard-canvas px-3.5 py-2.5 text-sm text-finguard-ink focus:outline-none focus:bg-finguard-paper focus:border-finguard-plum"
+            />
           </div>
 
-          {/* Risk Appetite Cards */}
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <label className="text-xs font-medium text-finguard-ink">
-              Phong cách quản lý tài chính
+              Thu nhập hàng tháng (VNĐ)
             </label>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {RISK_OPTIONS.map((opt) => {
-                const active = riskAppetite === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => setRiskAppetite(opt.value)}
-                    className={`text-left rounded-xl border p-3.5 transition-all ${
-                      active
-                        ? 'border-finguard-plum bg-finguard-plumWash/60 shadow-sm'
-                        : 'border-finguard-border bg-finguard-canvas hover:bg-finguard-paper'
+            <input
+              type="number"
+              min={1000000}
+              step={500000}
+              required
+              value={monthlyIncome}
+              onChange={(e) => setMonthlyIncome(e.target.value)}
+              className="w-full rounded-xl border border-finguard-border bg-finguard-canvas px-3.5 py-2.5 text-sm text-finguard-ink tabular-nums focus:outline-none focus:bg-finguard-paper focus:border-finguard-plum"
+            />
+            <p className="text-[11px] text-finguard-muted">
+              Ngân sách tháng tự tính: <strong className="text-finguard-ink tabular-nums">{formatVnd(previewBudget)}</strong>
+            </p>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-finguard-ink">
+              Ngưỡng cảnh báo / giao dịch (VNĐ)
+            </label>
+            <input
+              type="number"
+              min={100000}
+              step={100000}
+              required
+              value={safeLimit}
+              onChange={(e) => setSafeLimit(e.target.value)}
+              className="w-full rounded-xl border border-finguard-border bg-finguard-canvas px-3.5 py-2.5 text-sm text-finguard-ink tabular-nums focus:outline-none focus:bg-finguard-paper focus:border-finguard-plum"
+            />
+            <p className="text-[11px] text-finguard-muted">
+              Mọi giao dịch từ mức này trở lên sẽ bị gắn cờ xác nhận.
+            </p>
+          </div>
+
+          <div className="space-y-1.5 sm:col-span-2">
+            <label className="text-xs font-medium text-finguard-ink">
+              Mục tiêu quỹ dự phòng khẩn cấp (số tháng chi tiêu)
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={24}
+              required
+              value={emergencyMonths}
+              onChange={(e) => setEmergencyMonths(e.target.value)}
+              className="w-full sm:w-44 rounded-xl border border-finguard-border bg-finguard-canvas px-3.5 py-2.5 text-sm text-finguard-ink tabular-nums focus:outline-none focus:bg-finguard-paper focus:border-finguard-plum"
+            />
+          </div>
+        </div>
+
+        {/* Risk Appetite Cards with Explicit System Rules */}
+        <div className="space-y-2">
+          <label className="text-xs font-medium text-finguard-ink">
+            Mức độ bảo vệ &amp; phong cách tài chính (tác động trực tiếp lên Radar và Cố vấn AI)
+          </label>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {RISK_OPTIONS.map((opt) => {
+              const active = riskAppetite === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setRiskAppetite(opt.value)}
+                  className={`text-left rounded-xl border p-3.5 space-y-1.5 transition-all ${
+                    active
+                      ? 'border-finguard-plum bg-finguard-plumWash/60 shadow-sm'
+                      : 'border-finguard-border bg-finguard-canvas hover:bg-finguard-paper'
+                  }`}
+                >
+                  <div
+                    className={`text-xs font-bold ${
+                      active ? 'text-finguard-plum' : 'text-finguard-ink'
                     }`}
                   >
-                    <div
-                      className={`text-xs font-bold ${
-                        active ? 'text-finguard-plum' : 'text-finguard-ink'
-                      }`}
-                    >
-                      {opt.title}
-                    </div>
-                    <p className="text-[11px] text-finguard-muted mt-1 leading-relaxed">
-                      {opt.desc}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
+                    {opt.title}
+                  </div>
+                  <ul className="space-y-0.5 text-[11px] text-finguard-muted">
+                    <li>• {opt.budgetPct}</li>
+                    <li>• {opt.paceWarn}</li>
+                    <li>• {opt.nightLimit}</li>
+                  </ul>
+                </button>
+              );
+            })}
           </div>
+        </div>
 
-          <div className="pt-2 flex justify-end">
-            <button
-              type="submit"
-              disabled={saving}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-finguard-plum hover:bg-finguard-plumHover text-white text-xs sm:text-sm font-semibold transition-colors disabled:opacity-60"
-            >
-              <Save className="w-4 h-4" />
-              <span>{saving ? 'Đang lưu hồ sơ...' : 'Lưu thay đổi hồ sơ'}</span>
-            </button>
-          </div>
-        </form>
-
-        {/* Right Financial Snapshot & Quick Links */}
-        <aside className="lg:col-span-4 space-y-4">
-          <div className="rounded-2xl bg-finguard-paper border border-finguard-border p-5 space-y-4">
-            <div className="flex items-center gap-2 text-sm font-bold text-finguard-ink">
-              <Wallet className="w-4 h-4 text-finguard-plum" />
-              <span>Tóm tắt năng lực tài chính</span>
-            </div>
-
-            <div className="space-y-3 text-xs">
-              <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-finguard-border">
-                <span className="text-finguard-muted">Số dư khả dụng</span>
-                <SensitiveValue
-                  fieldId="finance_balance"
-                  value={formatVnd(financeData.balance)}
-                  label="số dư khả dụng"
-                  textClassName="font-bold text-finguard-ink"
-                  compact
-                />
-              </div>
-              <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-finguard-border">
-                <span className="text-finguard-muted">Ngân sách tháng</span>
-                <SensitiveValue
-                  fieldId="burn_budget"
-                  value={formatVnd(financeData.monthly_budget)}
-                  label="ngân sách tháng"
-                  textClassName="font-bold text-finguard-ink"
-                  compact
-                />
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-finguard-muted">Quỹ dự phòng</span>
-                <SensitiveValue
-                  fieldId="persona_emergency_fund"
-                  value={formatVnd(persona.emergency_fund)}
-                  label="quỹ dự phòng"
-                  textClassName="font-bold text-finguard-safe"
-                  compact
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-2xl bg-finguard-paper border border-finguard-border p-5 space-y-2.5">
-            <div className="text-xs font-semibold uppercase tracking-wider text-finguard-muted">
-              Truy cập nhanh
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('FINANCE')}
-              className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-finguard-canvas hover:bg-finguard-plumWash/50 border border-finguard-border text-xs font-semibold text-finguard-ink hover:text-finguard-plum transition-colors"
-            >
-              <Activity className="w-4 h-4 text-finguard-plum" />
-              <span>Quản lý ví &amp; Nhập sao kê CSV</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('PRIVACY')}
-              className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-finguard-canvas hover:bg-finguard-plumWash/50 border border-finguard-border text-xs font-semibold text-finguard-ink hover:text-finguard-plum transition-colors"
-            >
-              <Lock className="w-4 h-4 text-finguard-safe" />
-              <span>Quyền riêng tư &amp; Nhật ký bảo mật</span>
-            </button>
-          </div>
-        </aside>
-      </div>
+        <div className="pt-2 flex justify-end">
+          <button
+            type="submit"
+            disabled={saving}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-finguard-plum hover:bg-finguard-plumHover text-white text-xs sm:text-sm font-semibold transition-colors disabled:opacity-60"
+          >
+            <Save className="w-4 h-4" />
+            <span>{saving ? 'Đang lưu...' : 'Lưu & Áp dụng ngay'}</span>
+          </button>
+        </div>
+      </form>
     </div>
   );
 }
