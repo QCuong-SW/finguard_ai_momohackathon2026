@@ -305,6 +305,24 @@ export const apiService = {
     return response.data;
   },
 
+  async importStatement(file: File): Promise<{
+    imported_count: number;
+    anomaly_count: number;
+    transactions: TransactionItem[];
+  }> {
+    if (runtimeUseMock) {
+      await new Promise((res) => setTimeout(res, 500));
+      return { imported_count: 0, anomaly_count: 0, transactions: [] };
+    }
+    const formData = new FormData();
+    formData.append('file', file);
+    const response = await apiClient.post('/finance/import-statement', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 30000,
+    });
+    return response.data;
+  },
+
   // 3. Phân hệ RAG Bóc tách tài liệu
   async analyzeDocument(
     docName: string,

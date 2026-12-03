@@ -10,10 +10,14 @@ import {
   CheckCircle2,
   Send,
   Search,
+  Upload,
 } from 'lucide-react';
 import { apiService } from '@/services/api';
 import { formatDateTimeVi, formatVnd } from '@/lib/format';
-import { SensitiveValue } from '@/components/privacy/SensitiveFieldContext';
+import {
+  SensitiveValue,
+  useSensitiveFields,
+} from '@/components/privacy/SensitiveFieldContext';
 import { GaugeMeter } from '@/components/scam/GaugeMeter';
 import { BurnRateBar } from '@/components/finance/BurnRateBar';
 import type {
@@ -43,6 +47,7 @@ export function OverviewView({
   onReportFraud,
   onFreezeCard,
 }: OverviewViewProps) {
+  const { globalMask } = useSensitiveFields();
   const [quickScanInput, setQuickScanInput] = useState('');
   const [quickScanning, setQuickScanning] = useState(false);
 
@@ -50,9 +55,13 @@ export function OverviewView({
     'Tháng này tôi có nên mua tai nghe 4,2 triệu không?'
   );
   const [quickAnswer, setQuickAnswer] = useState<string>(
-    'Ngân sách Mua sắm còn 1.200.000đ và ngày 28 cần trả tiền nhà (4.500.000đ). Nên đợi sau ngày nhận lương hoặc trả góp 0% kỳ hạn 6 tháng.'
+    'Nhập khoản dự định chi hoặc vay ở trên rồi bấm gửi để nhận đánh giá trực tiếp theo hạn mức cá nhân của bạn.'
   );
   const [asking, setAsking] = useState(false);
+
+  const displayedQuickAnswer = globalMask
+    ? quickAnswer.replace(/\b\d{1,3}(?:[.,]\d{3})+(?:\s?(?:đ|VNĐ|VND))?/gi, '•••••• đ')
+    : quickAnswer;
 
   const pendingAnomalies = financeData.recent_transactions.filter(
     (t) => t.is_anomaly && t.status !== 'VERIFIED'
@@ -152,6 +161,14 @@ export function OverviewView({
 
             {/* Minimal Quick Shortcuts (no duplicates) */}
             <div className="flex flex-wrap items-center gap-2 pt-0.5">
+              <button
+                type="button"
+                onClick={() => onNavigate('FINANCE')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-finguard-canvas border border-finguard-border hover:border-finguard-plum/40 hover:text-finguard-plum text-xs font-medium text-finguard-ink transition-colors"
+              >
+                <Upload className="w-3.5 h-3.5 text-finguard-plum" />
+                <span>Nhập sao kê / Giao dịch</span>
+              </button>
               <button
                 type="button"
                 onClick={() => onNavigate('RAG')}
@@ -294,7 +311,7 @@ export function OverviewView({
 
           <div className="rounded-xl bg-finguard-canvas border border-finguard-border p-3.5">
             <p className="text-xs text-finguard-ink leading-relaxed">
-              {asking ? 'Đang tính theo ngân sách của bạn...' : quickAnswer}
+              {asking ? 'Đang tính theo ngân sách của bạn...' : displayedQuickAnswer}
             </p>
           </div>
         </section>

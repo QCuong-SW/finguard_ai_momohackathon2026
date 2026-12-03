@@ -164,7 +164,7 @@ export class MemoryStoreService {
         category: 'Chuyển khoản',
         recipient: 'NGUYEN VAN X - MB BANK',
         description: 'Chuyển khoản đêm muộn',
-        timestamp: '2026-11-23T02:15:00Z',
+        timestamp: '2026-11-23T02:15:00+07:00',
         is_anomaly: true,
         anomaly_reason:
           'Giao dịch số tiền lớn phát sinh vào khung giờ 2:15 sáng (lệch hoàn toàn so với lịch sử sinh hoạt của bạn).',
@@ -177,7 +177,7 @@ export class MemoryStoreService {
         category: 'Dịch vụ số',
         recipient: 'GLOBAL_DIGITAL_SERVICES_HK',
         description: 'Thanh toán thẻ quốc tế định kỳ',
-        timestamp: '2026-11-23T08:30:00Z',
+        timestamp: '2026-11-23T08:30:00+07:00',
         is_anomaly: true,
         anomaly_reason:
           'Giao dịch lặp lại lần thứ 4 trong tuần với số tiền nhỏ cố định tới dịch vụ nước ngoài (dấu hiệu rò rỉ thông tin thẻ).',
@@ -190,7 +190,7 @@ export class MemoryStoreService {
         category: 'Ăn uống',
         recipient: 'Cà phê Highland',
         description: 'Mua đồ uống sáng',
-        timestamp: '2026-11-24T09:00:00Z',
+        timestamp: '2026-11-24T09:00:00+07:00',
         is_anomaly: false,
         anomaly_reason: null,
         status: 'VERIFIED',

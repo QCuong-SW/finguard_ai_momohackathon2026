@@ -284,6 +284,64 @@ export default function FinGuardApp() {
     }
   };
 
+  const handleImportStatement = async (file: File) => {
+    try {
+      const res = await apiService.importStatement(file);
+      const refreshed = await apiService.getFinancialHealth();
+      setFinanceData(refreshed);
+      if (res.anomaly_count > 0) {
+        pushToast(
+          'warning',
+          `Đã nhập ${res.imported_count} giao dịch từ sao kê`,
+          `Phát hiện ${res.anomaly_count} giao dịch vượt ngưỡng an toàn cần xác nhận.`
+        );
+      } else {
+        pushToast(
+          'success',
+          `Đã nhập ${res.imported_count} giao dịch từ sao kê`,
+          'Tốc độ chi tiêu và lịch sử giao dịch đã được cập nhật.'
+        );
+      }
+    } catch (err: any) {
+      const msg =
+        err?.response?.data?.message ||
+        'Không thể đọc tệp sao kê. Vui lòng kiểm tra định dạng .csv / .tsv.';
+      pushToast('danger', 'Nhập sao kê thất bại', Array.isArray(msg) ? msg[0] : msg);
+    }
+  };
+
+  const handleUpdatePersona = async (payload: {
+    monthly_income: number;
+    safe_spending_limit: number;
+    risk_appetite: 'LOW' | 'MODERATE' | 'HIGH';
+  }) => {
+    try {
+      const updated = await apiService.updatePersona(payload);
+      const riskLabelMap: Record<'LOW' | 'MODERATE' | 'HIGH', string> = {
+        LOW: 'Rất thận trọng',
+        MODERATE: 'Thận trọng vừa phải',
+        HIGH: 'Linh hoạt',
+      };
+      setPersona((prev) => ({
+        ...prev,
+        ...updated,
+        monthly_income: payload.monthly_income,
+        safe_spending_limit: payload.safe_spending_limit,
+        risk_appetite: payload.risk_appetite,
+        risk_label: riskLabelMap[payload.risk_appetite],
+      }));
+      const refreshed = await apiService.getFinancialHealth();
+      setFinanceData(refreshed);
+      pushToast(
+        'success',
+        'Đã cập nhật thu nhập & hạn mức an toàn',
+        'Ngưỡng cảnh báo giao dịch và cố vấn chi tiêu sẽ áp dụng mức mới ngay.'
+      );
+    } catch {
+      pushToast('danger', 'Chưa thể lưu hạn mức', 'Vui lòng thử lại sau giây lát.');
+    }
+  };
+
   const handleWipeAllData = () => {
     apiService.wipeMyData().catch(() => {});
     setLatestScan(null);
@@ -356,6 +414,8 @@ export default function FinGuardApp() {
             persona={persona}
             cardFrozen={cardFrozen}
             onAddTransaction={handleAddTransaction}
+            onImportStatement={handleImportStatement}
+            onUpdatePersona={handleUpdatePersona}
             onVerifySafe={handleVerifySafe}
             onReportFraud={handleReportFraud}
             onFreezeCard={handleFreezeCard}

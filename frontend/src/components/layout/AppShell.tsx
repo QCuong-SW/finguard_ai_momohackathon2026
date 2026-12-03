@@ -165,11 +165,13 @@ export function AppShell({
             className="w-full text-left p-3 rounded-xl bg-finguard-canvas hover:bg-finguard-plumWash/40 border border-finguard-border transition-colors"
             title="Chuyển tài khoản hoặc đăng nhập"
           >
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-finguard-muted">Tài khoản của bạn</span>
-              <span className="inline-flex items-center gap-1 text-xs font-medium text-finguard-safe">
-                <span className="w-1.5 h-1.5 rounded-full bg-finguard-safe" />
-                Đổi / Đăng nhập
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs text-finguard-muted whitespace-nowrap">
+                Tài khoản
+              </span>
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-finguard-safe whitespace-nowrap shrink-0">
+                <span className="w-1.5 h-1.5 rounded-full bg-finguard-safe shrink-0" />
+                Đăng nhập
               </span>
             </div>
             <div className="text-sm font-semibold text-finguard-ink mt-1">

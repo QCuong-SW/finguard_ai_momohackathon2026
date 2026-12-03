@@ -44,7 +44,7 @@ export function BurnRateBar({
           }`}
         >
           <Flame className="w-3.5 h-3.5" />
-          {paceDiff > 0
+          {isWarning && paceDiff > 0
             ? `Nhanh hơn chuẩn ${paceDiff}%`
             : 'Trong tốc độ an toàn'}
         </span>

@@ -1,12 +1,16 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Plus,
   UserCheck,
   Wallet,
   ShieldAlert,
   CheckCircle2,
+  Upload,
+  Download,
+  SlidersHorizontal,
+  Info,
 } from 'lucide-react';
 import { formatDateTimeVi, formatVnd } from '@/lib/format';
 import { SensitiveValue } from '@/components/privacy/SensitiveFieldContext';
@@ -28,6 +32,12 @@ interface FinanceRadarViewProps {
     category: string;
     recipient: string;
   }) => Promise<void>;
+  onImportStatement: (file: File) => Promise<void>;
+  onUpdatePersona: (payload: {
+    monthly_income: number;
+    safe_spending_limit: number;
+    risk_appetite: 'LOW' | 'MODERATE' | 'HIGH';
+  }) => Promise<void>;
   onVerifySafe: (txId: string) => void;
   onReportFraud: (tx: TransactionItem) => void;
   onFreezeCard: (tx?: TransactionItem) => void;
@@ -38,15 +48,27 @@ export function FinanceRadarView({
   persona,
   cardFrozen,
   onAddTransaction,
+  onImportStatement,
+  onUpdatePersona,
   onVerifySafe,
   onReportFraud,
   onFreezeCard,
 }: FinanceRadarViewProps) {
   const [showAddForm, setShowAddForm] = useState(false);
+  const [showLimitForm, setShowLimitForm] = useState(false);
   const [amount, setAmount] = useState('');
   const [recipient, setRecipient] = useState('');
   const [category, setCategory] = useState('Chuyển khoản');
   const [submitting, setSubmitting] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [savingLimits, setSavingLimits] = useState(false);
+
+  const [incomeInput, setIncomeInput] = useState(String(persona.monthly_income || 18000000));
+  const [safeLimitInput, setSafeLimitInput] = useState(String(persona.safe_spending_limit || 5000000));
+  const [riskAppetiteInput, setRiskAppetiteInput] = useState<'LOW' | 'MODERATE' | 'HIGH'>(
+    persona.risk_appetite || 'MODERATE'
+  );
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const anomalies = financeData.recent_transactions.filter(
     (t) => t.is_anomaly
@@ -74,10 +96,58 @@ export function FinanceRadarView({
     }
   };
 
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImporting(true);
+    try {
+      await onImportStatement(file);
+    } finally {
+      setImporting(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleDownloadSampleCsv = () => {
+    const csvContent =
+      '\uFEFFngười nhận,số tiền,danh mục\n' +
+      'Cà phê Phúc Long,75000,Ăn uống\n' +
+      'Siêu thị WinMart,420000,Mua sắm\n' +
+      'Tiền điện EVN tháng 11,860000,Hóa đơn\n' +
+      'NGUYEN VAN Z - TECHCOMBANK,6500000,Chuyển khoản\n';
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'sao_ke_mau_finguard.csv';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleSaveLimits = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const inc = Number(incomeInput);
+    const lim = Number(safeLimitInput);
+    if (!inc || inc <= 0 || !lim || lim <= 0) return;
+    setSavingLimits(true);
+    try {
+      await onUpdatePersona({
+        monthly_income: inc,
+        safe_spending_limit: lim,
+        risk_appetite: riskAppetiteInput,
+      });
+      setShowLimitForm(false);
+    } finally {
+      setSavingLimits(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-finguard-ink tracking-tight">
             Theo dõi chi tiêu & giao dịch bất thường
@@ -87,15 +157,135 @@ export function FinanceRadarView({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowAddForm((prev) => !prev)}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-finguard-plum hover:bg-finguard-plumHover text-white text-xs font-semibold transition-colors self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Ghi nhận giao dịch mới</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".csv,.tsv,.txt"
+            onChange={handleFileChange}
+            className="hidden"
+          />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={importing}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-finguard-paper border border-finguard-border hover:border-finguard-plum/45 hover:text-finguard-plum text-finguard-ink text-xs font-semibold transition-colors disabled:opacity-60"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            <span>{importing ? 'Đang nhập...' : 'Nhập sao kê (.csv)'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleDownloadSampleCsv}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-finguard-canvas border border-finguard-border hover:border-finguard-plum/40 text-finguard-muted hover:text-finguard-ink text-xs font-medium transition-colors"
+            title="Tải tệp sao kê CSV mẫu để thử nhập ngay"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Tải sao kê mẫu</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setIncomeInput(String(persona.monthly_income || 18000000));
+              setSafeLimitInput(String(persona.safe_spending_limit || 5000000));
+              setRiskAppetiteInput(persona.risk_appetite || 'MODERATE');
+              setShowLimitForm((prev) => !prev);
+              setShowAddForm(false);
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-finguard-paper border border-finguard-border hover:border-finguard-plum/45 text-finguard-ink text-xs font-semibold transition-colors"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span>Chỉnh hạn mức</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setShowAddForm((prev) => !prev);
+              setShowLimitForm(false);
+            }}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-finguard-plum hover:bg-finguard-plumHover text-white text-xs font-semibold transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Ghi nhận giao dịch</span>
+          </button>
+        </div>
       </div>
+
+      {/* Clear Data Source Hint */}
+      <div className="rounded-xl bg-finguard-canvas border border-finguard-border px-4 py-2.5 flex items-start sm:items-center gap-2.5 text-xs text-finguard-muted">
+        <Info className="w-4 h-4 text-finguard-plum shrink-0 mt-0.5 sm:mt-0" />
+        <span>
+          <strong className="text-finguard-ink">Cách cung cấp dữ liệu giao dịch:</strong>{' '}
+          Tải lên tệp sao kê ngân hàng <span className="font-medium text-finguard-ink">(.csv / .tsv)</span> hoặc bấm{' '}
+          <span className="font-medium text-finguard-ink">Ghi nhận giao dịch</span>. Hệ thống tự động đối chiếu theo{' '}
+          <span className="font-medium text-finguard-ink">Ngưỡng chi tiêu an toàn</span> để cảnh báo giao dịch bất thường.
+        </span>
+      </div>
+
+      {/* Optional Persona Limits Form */}
+      {showLimitForm && (
+        <form
+          onSubmit={handleSaveLimits}
+          className="rounded-2xl bg-finguard-paper border border-finguard-plum/30 p-5 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end"
+        >
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-finguard-ink">
+              Thu nhập hàng tháng (VNĐ)
+            </label>
+            <input
+              type="number"
+              min={1000000}
+              step={500000}
+              required
+              value={incomeInput}
+              onChange={(e) => setIncomeInput(e.target.value)}
+              className="w-full rounded-lg border border-finguard-border bg-finguard-canvas px-3 py-2 text-sm text-finguard-ink tabular-nums focus:outline-none focus:bg-finguard-paper focus:border-finguard-plum"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-finguard-ink">
+              Ngưỡng cảnh báo / giao dịch (VNĐ)
+            </label>
+            <input
+              type="number"
+              min={100000}
+              step={100000}
+              required
+              value={safeLimitInput}
+              onChange={(e) => setSafeLimitInput(e.target.value)}
+              className="w-full rounded-lg border border-finguard-border bg-finguard-canvas px-3 py-2 text-sm text-finguard-ink tabular-nums focus:outline-none focus:bg-finguard-paper focus:border-finguard-plum"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-finguard-ink">
+              Phong cách tài chính
+            </label>
+            <select
+              value={riskAppetiteInput}
+              onChange={(e) =>
+                setRiskAppetiteInput(e.target.value as 'LOW' | 'MODERATE' | 'HIGH')
+              }
+              className="w-full rounded-lg border border-finguard-border bg-finguard-canvas px-3 py-2 text-sm text-finguard-ink focus:outline-none focus:bg-finguard-paper focus:border-finguard-plum"
+            >
+              <option value="LOW">Rất thận trọng</option>
+              <option value="MODERATE">Thận trọng vừa phải</option>
+              <option value="HIGH">Linh hoạt</option>
+            </select>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              disabled={savingLimits}
+              className="flex-1 px-4 py-2 rounded-lg bg-finguard-plum hover:bg-finguard-plumHover text-white text-sm font-semibold transition-colors disabled:opacity-60"
+            >
+              {savingLimits ? 'Đang lưu...' : 'Lưu hạn mức'}
+            </button>
+          </div>
+        </form>
+      )}
 
       {/* Card Frozen Banner */}
       {cardFrozen && (
