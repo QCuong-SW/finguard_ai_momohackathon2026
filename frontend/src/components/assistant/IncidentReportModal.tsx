@@ -37,6 +37,7 @@ export function IncidentReportModal({
   onExportSuccess,
 }: IncidentReportModalProps) {
   const [generating, setGenerating] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [customSummary, setCustomSummary] = useState('');
 
   const suggestedLoss = flaggedTransactions.reduce(
@@ -61,9 +62,26 @@ export function IncidentReportModal({
     }
   };
 
-  const handlePrintPdf = () => {
-    window.print();
-    onExportSuccess('PDF / Bản in chuẩn');
+  const handlePrintPdf = async () => {
+    if (!report) return;
+    setDownloadingPdf(true);
+    try {
+      const pdfBlob = await apiService.downloadIncidentPdf(report.incident_code);
+      const url = window.URL.createObjectURL(pdfBlob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${report.incident_code}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      onExportSuccess(`File PDF (${report.incident_code}.pdf)`);
+    } catch {
+      window.print();
+      onExportSuccess('Bản in trình duyệt');
+    } finally {
+      setDownloadingPdf(false);
+    }
   };
 
   const handleCopySummary = async () => {
@@ -156,10 +174,11 @@ export function IncidentReportModal({
               <button
                 type="button"
                 onClick={handlePrintPdf}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-finguard-ink hover:bg-finguard-ink/90 text-white text-xs font-semibold transition-colors"
+                disabled={downloadingPdf}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-finguard-ink hover:bg-finguard-ink/90 text-white text-xs font-semibold transition-colors disabled:opacity-60"
               >
                 <Printer className="w-3.5 h-3.5" />
-                <span>Xuất PDF / In đơn</span>
+                <span>{downloadingPdf ? 'Đang xuất PDF...' : 'Tải file PDF'}</span>
               </button>
               <button
                 type="button"

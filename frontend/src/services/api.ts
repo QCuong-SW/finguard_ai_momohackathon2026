@@ -460,6 +460,14 @@ export const apiService = {
     return response.data;
   },
 
+  async downloadIncidentPdf(incidentCode: string): Promise<Blob> {
+    const response = await apiClient.get(
+      `/incidents/${encodeURIComponent(incidentCode)}/download-pdf`,
+      { responseType: 'blob', timeout: 30000 }
+    );
+    return response.data as Blob;
+  },
+
   async updateTransactionStatus(
     txId: string,
     status: 'PENDING_REVIEW' | 'VERIFIED' | 'REPORTED'
