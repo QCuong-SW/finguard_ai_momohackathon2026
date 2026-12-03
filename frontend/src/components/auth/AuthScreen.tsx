@@ -24,8 +24,6 @@ export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [fullName, setFullName] = useState('');
-  const [monthlyIncome, setMonthlyIncome] = useState('18000000');
-  const [safeLimit, setSafeLimit] = useState('5000000');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -41,8 +39,6 @@ export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
               email: email.trim(),
               password,
               full_name: fullName.trim() || undefined,
-              monthly_income: Number(monthlyIncome) || 18000000,
-              safe_spending_limit: Number(safeLimit) || 5000000,
             });
       onAuthSuccess(res.user);
     } catch (err: any) {
@@ -262,37 +258,6 @@ export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
                   </button>
                 </div>
               </div>
-
-              {mode === 'REGISTER' && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-finguard-ink">
-                      Thu nhập tháng (VNĐ)
-                    </label>
-                    <input
-                      type="number"
-                      min={1000000}
-                      step={500000}
-                      value={monthlyIncome}
-                      onChange={(e) => setMonthlyIncome(e.target.value)}
-                      className="w-full rounded-xl border border-finguard-border bg-finguard-canvas px-3 py-2 text-sm text-finguard-ink tabular-nums focus:outline-none focus:bg-finguard-paper focus:border-finguard-plum"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-finguard-ink">
-                      Ngưỡng cảnh báo / lần (VNĐ)
-                    </label>
-                    <input
-                      type="number"
-                      min={100000}
-                      step={100000}
-                      value={safeLimit}
-                      onChange={(e) => setSafeLimit(e.target.value)}
-                      className="w-full rounded-xl border border-finguard-border bg-finguard-canvas px-3 py-2 text-sm text-finguard-ink tabular-nums focus:outline-none focus:bg-finguard-paper focus:border-finguard-plum"
-                    />
-                  </div>
-                </div>
-              )}
 
               {error && (
                 <div className="animate-pop-in rounded-xl bg-finguard-alertWash border border-finguard-alert/30 px-3.5 py-2.5 text-xs text-finguard-alert">
