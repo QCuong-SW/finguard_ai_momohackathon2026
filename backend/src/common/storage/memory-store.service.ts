@@ -126,7 +126,7 @@ export class MemoryStoreService {
       {
         id: defaultUserId,
         email: 'minhanh@finguard.vn',
-        password_hash: '',
+        password_hash: '$2b$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi',
         full_name: 'Nguyễn Minh Anh',
         phone_masked: '098****123',
         created_at: '2026-11-01T08:00:00Z',
@@ -387,10 +387,10 @@ export class MemoryStoreService {
         typeof h === 'object' && h !== null && 'category' in h
           ? h
           : {
-              category: String(h),
-              amount: Math.round(p.monthly_income / patch.spending_habits!.length),
-              share: Math.round(100 / patch.spending_habits!.length),
-            },
+            category: String(h),
+            amount: Math.round(p.monthly_income / patch.spending_habits!.length),
+            share: Math.round(100 / patch.spending_habits!.length),
+          },
       );
     }
     this.personasByUser.set(userId, p);
