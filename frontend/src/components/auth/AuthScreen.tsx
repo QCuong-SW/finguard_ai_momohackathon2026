@@ -10,9 +10,7 @@ import {
   EyeOff,
   LogIn,
   UserPlus,
-  Sparkles,
   Lock,
-  ArrowRight,
 } from 'lucide-react';
 import { apiService } from '@/services/api';
 
@@ -29,7 +27,6 @@ export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
   const [monthlyIncome, setMonthlyIncome] = useState('18000000');
   const [safeLimit, setSafeLimit] = useState('5000000');
   const [loading, setLoading] = useState(false);
-  const [demoLoading, setDemoLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -58,28 +55,6 @@ export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleDemoLogin = async () => {
-    setError(null);
-    setDemoLoading(true);
-    try {
-      const res = await apiService.demoLogin();
-      onAuthSuccess(res.user);
-    } catch {
-      setError(
-        'Không kết nối được máy chủ để đăng nhập tài khoản Demo. Vui lòng thử lại.'
-      );
-    } finally {
-      setDemoLoading(false);
-    }
-  };
-
-  const handleFillDemo = () => {
-    setMode('LOGIN');
-    setEmail('demo@finguard.vn');
-    setPassword('Demo@123456');
-    setError(null);
   };
 
   return (
@@ -327,7 +302,7 @@ export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
 
               <button
                 type="submit"
-                disabled={loading || demoLoading}
+                disabled={loading}
                 className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-finguard-plum hover:bg-finguard-plumHover text-white text-sm font-semibold transition-colors disabled:opacity-60"
               >
                 {mode === 'LOGIN' ? (
@@ -344,52 +319,6 @@ export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
                 </span>
               </button>
             </form>
-
-            {/* Demo Account Card (Real DB Account) */}
-            <div className="pt-2 space-y-3">
-              <div className="relative flex items-center justify-center">
-                <div className="border-t border-finguard-border w-full" />
-                <span className="bg-finguard-paper px-3 text-[11px] text-finguard-muted whitespace-nowrap">
-                  Hoặc dùng tài khoản Demo có sẵn
-                </span>
-                <div className="border-t border-finguard-border w-full" />
-              </div>
-
-              <div className="rounded-2xl bg-finguard-canvas border border-finguard-border p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div className="space-y-0.5">
-                    <div className="font-semibold text-finguard-ink flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-finguard-plum" />
-                      <span>Tài khoản trải nghiệm đầy đủ dữ liệu</span>
-                    </div>
-                    <div className="text-[11px] text-finguard-muted font-mono">
-                      demo@finguard.vn · Demo@123456
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleFillDemo}
-                    className="text-[11px] font-semibold text-finguard-plum hover:underline"
-                  >
-                    Điền sẵn
-                  </button>
-                </div>
-
-                <button
-                  type="button"
-                  disabled={loading || demoLoading}
-                  onClick={() => void handleDemoLogin()}
-                  className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-finguard-paper hover:bg-finguard-plumWash border border-finguard-border hover:border-finguard-plum/40 text-finguard-ink hover:text-finguard-plum text-xs font-semibold transition-colors disabled:opacity-60"
-                >
-                  <span>
-                    {demoLoading
-                      ? 'Đang mở phiên Demo...'
-                      : 'Vào ngay bằng tài khoản Demo'}
-                  </span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
           </div>
         </main>
       </div>
