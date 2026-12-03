@@ -266,6 +266,37 @@ export const apiService = {
     return response.data;
   },
 
+  async fetchScanHistory(): Promise<ScamScanResult[]> {
+    if (runtimeUseMock) return [];
+    const response = await apiClient.get('/scam/history', {
+      params: { page: 1, limit: 10 },
+    });
+    const rows = Array.isArray(response.data) ? response.data : [];
+    return rows.map((r: any) => ({
+      scan_id: r.scan_id || r.id,
+      risk_score: Number(r.risk_score ?? 0),
+      risk_level: r.risk_level || 'SAFE',
+      summary: r.summary || '',
+      psychological_manipulation: Array.isArray(r.psychological_manipulation)
+        ? r.psychological_manipulation
+        : Array.isArray(r.manipulation_tactics)
+        ? r.manipulation_tactics
+        : [],
+      url_analysis: r.url_analysis || null,
+      actionable_checklist: Array.isArray(r.actionable_checklist)
+        ? r.actionable_checklist
+        : [],
+      original_content: r.original_content || r.original_content_masked || '',
+      input_type: r.input_type || 'TEXT',
+      scanned_at: r.scanned_at
+        ? new Date(r.scanned_at).toLocaleTimeString('vi-VN', {
+            hour: '2-digit',
+            minute: '2-digit',
+          })
+        : undefined,
+    }));
+  },
+
   // 2. Phân hệ Tài chính & Anomaly
   async getFinancialHealth(userId?: string): Promise<FinancialHealthData> {
     if (runtimeUseMock) {

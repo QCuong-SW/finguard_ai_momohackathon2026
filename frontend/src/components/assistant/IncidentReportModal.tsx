@@ -13,6 +13,7 @@ import {
 import { apiService } from '@/services/api';
 import { formatDateTimeVi, formatVnd } from '@/lib/format';
 import { SensitiveValue } from '@/components/privacy/SensitiveFieldContext';
+import { AiThinkingIndicator } from '@/components/common/AiThinkingIndicator';
 import type {
   IncidentReport,
   ScamScanResult,
@@ -124,13 +125,13 @@ export function IncidentReportModal({
         <div className="flex flex-wrap items-center gap-2 text-xs text-finguard-muted">
           <span className="px-2.5 py-1 rounded-lg bg-finguard-canvas border border-finguard-border text-finguard-ink">
             {linkedScan
-              ? '1 bằng chứng quét lừa đảo'
-              : 'Bằng chứng tin nhắn gần nhất'}
+              ? `1 bằng chứng quét (${linkedScan.risk_score}/100)`
+              : 'Chưa đính kèm tin nhắn quét'}
           </span>
           <span className="px-2.5 py-1 rounded-lg bg-finguard-canvas border border-finguard-border text-finguard-ink tabular-nums">
             {flaggedTransactions.length > 0
               ? `${flaggedTransactions.length} giao dịch lạ (${formatVnd(suggestedLoss)})`
-              : '2 giao dịch nghi vấn (8.500.000 đ)'}
+              : '0 giao dịch lạ gắn cờ'}
           </span>
         </div>
 
@@ -153,9 +154,22 @@ export function IncidentReportModal({
         </div>
       </div>
 
+      {generating && (
+        <AiThinkingIndicator
+          variant="card"
+          title="FinGuard AI đang tổng hợp Hồ sơ trình báo"
+          subtitle="Đang sắp xếp dòng thời gian chứng cứ và chuẩn hóa mẫu đơn trình báo..."
+          steps={[
+            'Tổng hợp giao dịch nghi vấn',
+            'Lập dòng thời gian sự cố',
+            'Chuẩn bị bản xuất PDF',
+          ]}
+        />
+      )}
+
       {/* Printable Official Incident Dossier */}
-      {report && (
-        <article className="print-dossier rounded-2xl bg-finguard-paper border border-finguard-border p-6 sm:p-8 space-y-6">
+      {!generating && report && (
+        <article className="animate-fade-slide-up print-dossier rounded-2xl bg-finguard-paper border border-finguard-border p-6 sm:p-8 space-y-6">
           {/* Formal Header */}
           <div className="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-finguard-border">
             <div>

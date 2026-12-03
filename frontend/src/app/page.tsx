@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { apiService } from '@/services/api';
 import mockFinance from '@/services/mockData/mockFinance.json';
-import mockIncident from '@/services/mockData/mockIncident.json';
 import { AppShell } from '@/components/layout/AppShell';
 import { ToastContainer } from '@/components/layout/ToastContainer';
 import { OverviewView } from '@/components/overview/OverviewView';
@@ -48,7 +47,7 @@ export default function FinGuardApp() {
   const [scanHistory, setScanHistory] = useState<ScamScanResult[]>([]);
   const [activeDoc, setActiveDoc] = useState<RagDocumentResult | null>(null);
   const [incidentReport, setIncidentReport] = useState<IncidentReport | null>(
-    mockIncident as IncidentReport
+    null
   );
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>(() =>
     apiService.getAuditLogs()
@@ -114,6 +113,15 @@ export default function FinGuardApp() {
       .then((logs) => {
         if (Array.isArray(logs)) {
           setAuditLogs(logs);
+        }
+      })
+      .catch(() => {});
+
+    apiService
+      .fetchScanHistory()
+      .then((history) => {
+        if (Array.isArray(history)) {
+          setScanHistory(history);
         }
       })
       .catch(() => {});
