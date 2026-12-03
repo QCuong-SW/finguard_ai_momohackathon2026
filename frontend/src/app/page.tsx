@@ -12,6 +12,7 @@ import { RagStudioView } from '@/components/rag/RagStudioView';
 import { AssistantIncidentView } from '@/components/assistant/AssistantIncidentView';
 import { FloatingAdvisorBot } from '@/components/assistant/FloatingAdvisorBot';
 import { PrivacySecurityView } from '@/components/privacy/PrivacySecurityView';
+import { ProfileView } from '@/components/profile/ProfileView';
 import { SensitiveFieldProvider } from '@/components/privacy/SensitiveFieldContext';
 import { AuthModal } from '@/components/auth/AuthModal';
 import { AuthScreen } from '@/components/auth/AuthScreen';
@@ -346,20 +347,23 @@ export default function FinGuardApp() {
   };
 
   const handleUpdatePersona = async (payload: {
+    full_name?: string;
     monthly_income: number;
     safe_spending_limit: number;
     risk_appetite: 'LOW' | 'MODERATE' | 'HIGH';
+    emergency_fund_months?: number;
   }) => {
     try {
       const updated = await apiService.updatePersona(payload);
       const riskLabelMap: Record<'LOW' | 'MODERATE' | 'HIGH', string> = {
-        LOW: 'Rất thận trọng',
+        LOW: 'An toàn tối đa',
         MODERATE: 'Thận trọng vừa phải',
-        HIGH: 'Linh hoạt',
+        HIGH: 'Chủ động tăng trưởng',
       };
       setPersona((prev) => ({
         ...prev,
         ...updated,
+        full_name: payload.full_name?.trim() || updated.full_name || prev.full_name,
         monthly_income: payload.monthly_income,
         safe_spending_limit: payload.safe_spending_limit,
         risk_appetite: payload.risk_appetite,
@@ -369,11 +373,11 @@ export default function FinGuardApp() {
       setFinanceData(refreshed);
       pushToast(
         'success',
-        'Đã cập nhật thu nhập & hạn mức an toàn',
+        'Đã cập nhật hồ sơ khách hàng',
         'Ngưỡng cảnh báo giao dịch và cố vấn chi tiêu sẽ áp dụng mức mới ngay.'
       );
     } catch {
-      pushToast('danger', 'Chưa thể lưu hạn mức', 'Vui lòng thử lại sau giây lát.');
+      pushToast('danger', 'Chưa thể lưu hồ sơ', 'Vui lòng thử lại sau giây lát.');
     }
   };
 
@@ -548,6 +552,18 @@ export default function FinGuardApp() {
           <PrivacySecurityView
             auditLogs={auditLogs}
             onWipeAllData={handleWipeAllData}
+          />
+        )}
+
+        {activeTab === 'PROFILE' && (
+          <ProfileView
+            persona={persona}
+            financeData={financeData}
+            scanCount={scanHistory.length}
+            onUpdateProfile={handleUpdatePersona}
+            onSwitchAccount={() => setAuthModalOpen(true)}
+            onLogout={handleLogout}
+            onNavigate={(tab) => handleNavigate(tab)}
           />
         )}
         </div>

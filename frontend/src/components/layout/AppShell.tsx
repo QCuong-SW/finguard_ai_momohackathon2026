@@ -212,9 +212,13 @@ export function AppShell({
         <div className="p-4 border-t border-finguard-border space-y-2">
           <button
             type="button"
-            onClick={onOpenAuth}
-            className="w-full text-left p-3 rounded-xl bg-finguard-canvas hover:bg-finguard-plumWash/40 border border-finguard-border transition-colors"
-            title="Chuyển tài khoản"
+            onClick={() => onTabChange('PROFILE')}
+            className={`w-full text-left p-3 rounded-xl border transition-colors ${
+              activeTab === 'PROFILE'
+                ? 'bg-finguard-plumWash/70 border-finguard-plum/40'
+                : 'bg-finguard-canvas hover:bg-finguard-plumWash/40 border-finguard-border'
+            }`}
+            title="Mở hồ sơ khách hàng"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs text-finguard-muted whitespace-nowrap">
@@ -222,7 +226,7 @@ export function AppShell({
               </span>
               <span className="inline-flex items-center gap-1 text-xs font-medium text-finguard-safe whitespace-nowrap shrink-0">
                 <span className="w-1.5 h-1.5 rounded-full bg-finguard-safe shrink-0" />
-                Đổi tài khoản
+                Hồ sơ
               </span>
             </div>
             <div className="text-sm font-semibold text-finguard-ink mt-1 truncate">
@@ -261,7 +265,9 @@ export function AppShell({
 
           <div className="hidden lg:flex items-center gap-2.5 text-sm text-finguard-muted min-w-0">
             <span className="font-medium text-finguard-ink whitespace-nowrap">
-              {NAV_ITEMS.find((n) => n.id === activeTab)?.label}
+              {activeTab === 'PROFILE'
+                ? 'Hồ sơ khách hàng'
+                : NAV_ITEMS.find((n) => n.id === activeTab)?.label}
             </span>
             <span className="text-finguard-border">/</span>
             <span className="text-xs truncate">

@@ -55,6 +55,7 @@ export interface FinancialHealthData {
 }
 
 export interface UserPersona {
+  email?: string;
   full_name: string;
   masked_phone: string;
   unmasked_phone?: string;
@@ -65,6 +66,7 @@ export interface UserPersona {
   risk_appetite: 'LOW' | 'MODERATE' | 'HIGH';
   risk_label: string;
   emergency_fund: number;
+  emergency_fund_months?: number;
   spending_habits: { category: string; amount: number; share: number }[];
 }
 
@@ -161,7 +163,8 @@ export type ActiveTab =
   | 'FINANCE'
   | 'RAG'
   | 'ASSISTANT'
-  | 'PRIVACY';
+  | 'PRIVACY'
+  | 'PROFILE';
 
 export interface ToastItem {
   id: string;

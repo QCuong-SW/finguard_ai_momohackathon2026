@@ -630,6 +630,7 @@ export const apiService = {
     monthly_income?: number;
     safe_spending_limit?: number;
     risk_appetite?: 'LOW' | 'MODERATE' | 'HIGH';
+    emergency_fund_months?: number;
   }): Promise<Partial<UserPersona>> {
     const res = await apiClient.patch('/users/persona', payload);
     return res.data;
