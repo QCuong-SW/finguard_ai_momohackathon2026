@@ -9,7 +9,6 @@ import {
   ShieldCheck,
   Wallet,
   Save,
-  RefreshCw,
   LogOut,
   Lock,
   Activity,
@@ -34,7 +33,6 @@ interface ProfileViewProps {
     risk_appetite: 'LOW' | 'MODERATE' | 'HIGH';
     emergency_fund_months: number;
   }) => Promise<void>;
-  onSwitchAccount: () => void;
   onLogout: () => void;
   onNavigate: (tab: ActiveTab) => void;
 }
@@ -72,7 +70,6 @@ export function ProfileView({
   financeData,
   scanCount,
   onUpdateProfile,
-  onSwitchAccount,
   onLogout,
   onNavigate,
 }: ProfileViewProps) {
@@ -138,14 +135,6 @@ export function ProfileView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={onSwitchAccount}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-finguard-border bg-finguard-paper hover:bg-finguard-canvas text-xs font-semibold text-finguard-ink transition-colors"
-          >
-            <RefreshCw className="w-3.5 h-3.5 text-finguard-plum" />
-            <span>Chuyển tài khoản</span>
-          </button>
           <button
             type="button"
             onClick={onLogout}

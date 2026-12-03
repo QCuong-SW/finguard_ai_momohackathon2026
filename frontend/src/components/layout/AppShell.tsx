@@ -22,7 +22,6 @@ interface AppShellProps {
   onTabChange: (tab: ActiveTab) => void;
   anomalyCount: number;
   persona: UserPersona;
-  onOpenAuth?: () => void;
   onLogout?: () => void;
   children: React.ReactNode;
 }
@@ -90,7 +89,6 @@ export function AppShell({
   onTabChange,
   anomalyCount,
   persona,
-  onOpenAuth,
   onLogout,
   children,
 }: AppShellProps) {
@@ -220,15 +218,7 @@ export function AppShell({
             }`}
             title="Mở hồ sơ khách hàng"
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-finguard-muted whitespace-nowrap">
-                Tài khoản
-              </span>
-              <span className="inline-flex items-center gap-1 text-xs font-medium text-finguard-safe whitespace-nowrap shrink-0">
-                <span className="w-1.5 h-1.5 rounded-full bg-finguard-safe shrink-0" />
-                Hồ sơ
-              </span>
-            </div>
+            <div className="text-xs text-finguard-muted">Hồ sơ khách hàng</div>
             <div className="text-sm font-semibold text-finguard-ink mt-1 truncate">
               {persona.full_name}
             </div>

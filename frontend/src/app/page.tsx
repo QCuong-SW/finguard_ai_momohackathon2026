@@ -14,7 +14,6 @@ import { FloatingAdvisorBot } from '@/components/assistant/FloatingAdvisorBot';
 import { PrivacySecurityView } from '@/components/privacy/PrivacySecurityView';
 import { ProfileView } from '@/components/profile/ProfileView';
 import { SensitiveFieldProvider } from '@/components/privacy/SensitiveFieldContext';
-import { AuthModal } from '@/components/auth/AuthModal';
 import { AuthScreen } from '@/components/auth/AuthScreen';
 import type {
   ActiveTab,
@@ -40,7 +39,6 @@ export default function FinGuardApp() {
     'CHECKING' | 'UNAUTHENTICATED' | 'AUTHENTICATED'
   >('CHECKING');
   const [persona, setPersona] = useState(() => apiService.getPersona());
-  const [authModalOpen, setAuthModalOpen] = useState(false);
   const [financeData, setFinanceData] = useState<FinancialHealthData>(
     mockFinance as FinancialHealthData
   );
@@ -460,7 +458,6 @@ export default function FinGuardApp() {
         onTabChange={(tab) => handleNavigate(tab)}
         anomalyCount={pendingAnomalyCount}
         persona={persona}
-        onOpenAuth={() => setAuthModalOpen(true)}
         onLogout={handleLogout}
       >
         <div key={activeTab} className="animate-fade-slide-up">
@@ -561,26 +558,12 @@ export default function FinGuardApp() {
             financeData={financeData}
             scanCount={scanHistory.length}
             onUpdateProfile={handleUpdatePersona}
-            onSwitchAccount={() => setAuthModalOpen(true)}
             onLogout={handleLogout}
             onNavigate={(tab) => handleNavigate(tab)}
           />
         )}
         </div>
       </AppShell>
-
-      <AuthModal
-        open={authModalOpen}
-        onClose={() => setAuthModalOpen(false)}
-        onAuthSuccess={(user) => {
-          setPersona((prev) => ({ ...prev, full_name: user.full_name }));
-          setLatestScan(null);
-          setActiveDoc(null);
-          setIncidentReport(null);
-          syncUserWorkspace();
-          pushToast('success', `Xin chào, ${user.full_name}`, 'Đã đồng bộ dữ liệu theo tài khoản của bạn.');
-        }}
-      />
 
       <FloatingAdvisorBot
         onOpenFullAdvisor={() => handleNavigate('RAG', 'ADVISOR')}
