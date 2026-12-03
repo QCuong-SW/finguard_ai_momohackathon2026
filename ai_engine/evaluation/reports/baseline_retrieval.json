@@ -1,0 +1,152 @@
+{
+  "backend": "memory-fallback",
+  "strategy": "baseline",
+  "top_k": 5,
+  "overall": {
+    "count": 82,
+    "hit_at_5": 0.939,
+    "recall_at_5": 0.7358,
+    "precision_at_5": 0.3098,
+    "mrr": 0.7945,
+    "ndcg_at_5": 0.6709
+  },
+  "by_domain": {
+    "scam": {
+      "count": 43,
+      "hit_at_5": 0.8837,
+      "recall_at_5": 0.6434,
+      "precision_at_5": 0.2651,
+      "mrr": 0.7372,
+      "ndcg_at_5": 0.5909
+    },
+    "finance": {
+      "count": 39,
+      "hit_at_5": 1.0,
+      "recall_at_5": 0.8376,
+      "precision_at_5": 0.359,
+      "mrr": 0.8577,
+      "ndcg_at_5": 0.759
+    }
+  },
+  "by_split": {
+    "dev": {
+      "count": 42,
+      "hit_at_5": 0.9524,
+      "recall_at_5": 0.7758,
+      "precision_at_5": 0.3524,
+      "mrr": 0.8452,
+      "ndcg_at_5": 0.7184
+    },
+    "test": {
+      "count": 40,
+      "hit_at_5": 0.925,
+      "recall_at_5": 0.6937,
+      "precision_at_5": 0.265,
+      "mrr": 0.7412,
+      "ndcg_at_5": 0.621
+    }
+  },
+  "failure_count": 5,
+  "failures": [
+    {
+      "id": "SCAM-020",
+      "split": "test",
+      "domain": "scam",
+      "expected": [
+        "SCAM-14"
+      ],
+      "retrieved": [
+        "SCAM-30",
+        "SCAM-31",
+        "SCAM-13",
+        "CRIM-03",
+        "CRIM-02"
+      ],
+      "hit_at_5": 0.0,
+      "recall_at_5": 0.0,
+      "precision_at_5": 0.0,
+      "mrr": 0.0,
+      "ndcg_at_5": 0.0
+    },
+    {
+      "id": "SCAM-026",
+      "split": "dev",
+      "domain": "scam",
+      "expected": [
+        "SCAM-22"
+      ],
+      "retrieved": [
+        "SCAM-25",
+        "SCAM-16",
+        "TACTIC-02",
+        "SCAM-15",
+        "CRIM-01"
+      ],
+      "hit_at_5": 0.0,
+      "recall_at_5": 0.0,
+      "precision_at_5": 0.0,
+      "mrr": 0.0,
+      "ndcg_at_5": 0.0
+    },
+    {
+      "id": "SCAM-027",
+      "split": "test",
+      "domain": "scam",
+      "expected": [
+        "SCAM-19"
+      ],
+      "retrieved": [
+        "SCAM-25",
+        "SCAM-01",
+        "EVIDENCE-01",
+        "SCAM-11",
+        "VERIFY-01"
+      ],
+      "hit_at_5": 0.0,
+      "recall_at_5": 0.0,
+      "precision_at_5": 0.0,
+      "mrr": 0.0,
+      "ndcg_at_5": 0.0
+    },
+    {
+      "id": "SCAM-030",
+      "split": "dev",
+      "domain": "scam",
+      "expected": [
+        "URL-02"
+      ],
+      "retrieved": [
+        "SCAM-26",
+        "SCAM-25",
+        "SCAM-30",
+        "URL-03",
+        "SCAM-04"
+      ],
+      "hit_at_5": 0.0,
+      "recall_at_5": 0.0,
+      "precision_at_5": 0.0,
+      "mrr": 0.0,
+      "ndcg_at_5": 0.0
+    },
+    {
+      "id": "SCAM-033",
+      "split": "test",
+      "domain": "scam",
+      "expected": [
+        "URL-02"
+      ],
+      "retrieved": [
+        "SCAM-31",
+        "SCAM-11",
+        "SCAM-17",
+        "CRIM-03",
+        "SCAM-30"
+      ],
+      "hit_at_5": 0.0,
+      "recall_at_5": 0.0,
+      "precision_at_5": 0.0,
+      "mrr": 0.0,
+      "ndcg_at_5": 0.0
+    }
+  ]
+}

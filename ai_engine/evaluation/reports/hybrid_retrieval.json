@@ -1,0 +1,72 @@
+{
+  "backend": "memory-fallback",
+  "strategy": "hybrid",
+  "top_k": 5,
+  "overall": {
+    "count": 82,
+    "hit_at_5": 0.9878,
+    "recall_at_5": 0.8496,
+    "precision_at_5": 0.3537,
+    "mrr": 0.8906,
+    "ndcg_at_5": 0.8019
+  },
+  "by_domain": {
+    "scam": {
+      "count": 43,
+      "hit_at_5": 0.9767,
+      "recall_at_5": 0.8217,
+      "precision_at_5": 0.3302,
+      "mrr": 0.931,
+      "ndcg_at_5": 0.8011
+    },
+    "finance": {
+      "count": 39,
+      "hit_at_5": 1.0,
+      "recall_at_5": 0.8803,
+      "precision_at_5": 0.3795,
+      "mrr": 0.8462,
+      "ndcg_at_5": 0.8028
+    }
+  },
+  "by_split": {
+    "dev": {
+      "count": 42,
+      "hit_at_5": 0.9762,
+      "recall_at_5": 0.8631,
+      "precision_at_5": 0.3905,
+      "mrr": 0.8857,
+      "ndcg_at_5": 0.803
+    },
+    "test": {
+      "count": 40,
+      "hit_at_5": 1.0,
+      "recall_at_5": 0.8354,
+      "precision_at_5": 0.315,
+      "mrr": 0.8958,
+      "ndcg_at_5": 0.8008
+    }
+  },
+  "failure_count": 1,
+  "failures": [
+    {
+      "id": "SCAM-029",
+      "split": "dev",
+      "domain": "scam",
+      "expected": [
+        "URL-02"
+      ],
+      "retrieved": [
+        "SCAM-02",
+        "SCAM-17",
+        "PLAYBOOK-01",
+        "SCAM-15",
+        "PLAYBOOK-02"
+      ],
+      "hit_at_5": 0.0,
+      "recall_at_5": 0.0,
+      "precision_at_5": 0.0,
+      "mrr": 0.0,
+      "ndcg_at_5": 0.0
+    }
+  ]
+}

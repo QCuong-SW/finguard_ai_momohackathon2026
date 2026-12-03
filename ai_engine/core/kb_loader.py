@@ -1,18 +1,20 @@
 """
 Markdown Knowledge Base Loader & Section Chunker.
 Tách các file .md cố định trong `knowledge_base/` theo từng heading `## [MÃ]`
-để mỗi chunk giữ trọn vẹn 1 thủ đoạn lừa đảo hoặc 1 quy chuẩn tài chính.
+để mỗi chunk giữ trọn vẹn 1 thủ đoạn lừa đảo hoặc 1 quy chuẩn tài chính,
+đồng thời tự động trích xuất danh sách `source_urls` chính thống gắn trong chunk.
 """
-import re
 import logging
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Tuple
 
 logger = logging.getLogger("KBLoader")
 
 _SECTION_SPLIT_RE = re.compile(r"(?m)^##\s+")
 _CODE_HEADER_RE = re.compile(r"^\[([A-Z0-9_-]+)\]\s*(.+)$")
+_URL_EXTRACT_RE = re.compile(r"https?://[^\s\)`\"'<>]+", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -23,6 +25,7 @@ class KBChunk:
     code: str
     title: str
     content: str
+    source_urls: Tuple[str, ...] = field(default_factory=tuple)
 
     def to_metadata(self) -> Dict[str, str]:
         return {
@@ -30,7 +33,17 @@ class KBChunk:
             "source_file": self.source_file,
             "code": self.code,
             "title": self.title,
+            "source_urls": ",".join(self.source_urls),
         }
+
+
+def _extract_urls(text: str) -> Tuple[str, ...]:
+    seen: List[str] = []
+    for match in _URL_EXTRACT_RE.findall(text or ""):
+        cleaned = match.rstrip(".,;:")
+        if cleaned and cleaned not in seen:
+            seen.append(cleaned)
+    return tuple(seen)
 
 
 def load_markdown_chunks(directory: Path, domain: str) -> List[KBChunk]:
@@ -69,6 +82,7 @@ def load_markdown_chunks(directory: Path, domain: str) -> List[KBChunk]:
 
             chunk_id = f"{domain}::{md_file.stem}::{code}"
             full_content = f"[{code}] {title}\n{body}"
+            urls = _extract_urls(body)
             chunks.append(
                 KBChunk(
                     chunk_id=chunk_id,
@@ -77,6 +91,7 @@ def load_markdown_chunks(directory: Path, domain: str) -> List[KBChunk]:
                     code=code,
                     title=title,
                     content=full_content,
+                    source_urls=urls,
                 )
             )
 

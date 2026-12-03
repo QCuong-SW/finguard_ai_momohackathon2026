@@ -6,12 +6,19 @@ Service nghiệp vụ cho Feature Scam Intelligence:
 """
 import logging
 import re
+import time
 import unicodedata
 from typing import Optional
 from urllib.parse import urlparse
 
 from core.file_extractor import extract_document_in_memory, normalize_mime_type
+from core.guardrails import (
+    detect_prompt_injection,
+    validate_and_filter_citations,
+    wrap_untrusted_user_content,
+)
 from core.llm_client import llm_client
+from observability.telemetry import telemetry
 from features.scam.prompt import (
     SCAM_IMAGE_SYSTEM_PROMPT,
     SCAM_SYSTEM_PROMPT,
@@ -53,6 +60,14 @@ class ScamService:
         self.repository = repository or ScamRepository()
 
     def analyze(self, req: ScamAnalyzeRequest) -> ScamAnalyzeResponse:
+        t0 = time.perf_counter()
+        guardrails_hit: list[str] = []
+
+        # 0. Deterministic Prompt Injection Check
+        inj_check = detect_prompt_injection(req.content)
+        if inj_check.detected:
+            guardrails_hit.append("prompt_injection_detected")
+
         # 1. URL Heuristics
         url_result = self._inspect_url(req.content)
         url_hint = (
@@ -61,15 +76,17 @@ class ScamService:
             else "Không phát hiện đường link (URL) trong nội dung."
         )
 
-        # 2. Retrieve cố định từ scam_domain_kb
+        # 2. Retrieve cố định từ scam_domain_kb (Hybrid BM25-RRF)
         query_text = f"{req.content} {req.context or ''}".strip()
-        kb_context, chunks = self.repository.retrieve_context(query_text, top_k=4)
+        kb_context, chunks = self.repository.retrieve_context(query_text, top_k=5)
+        chunk_codes = [c.code for c in chunks]
         rag_refs = [f"{c.code}: {c.title}" for c in chunks]
 
         # 3. Gọi Gemini Structured Output nếu đã cấu hình GEMINI_API_KEY
         if llm_client.is_ready:
+            safe_content = wrap_untrusted_user_content(req.content, label=req.type)
             user_prompt = build_scam_user_prompt(
-                content=req.content,
+                content=safe_content,
                 input_type=req.type,
                 context=req.context,
                 kb_context=kb_context,
@@ -81,14 +98,49 @@ class ScamService:
                 response_schema=ScamAnalyzeResponse,
             )
             if llm_result is not None:
-                if not llm_result.rag_references:
-                    llm_result.rag_references = rag_refs
+                # Deterministic Citation Validation
+                cite_check = validate_and_filter_citations(llm_result.rag_references or rag_refs)
+                if cite_check.invalid_references:
+                    guardrails_hit.append("citation_filtered")
+                llm_result.rag_references = cite_check.valid_references or rag_refs
+
                 if llm_result.url_analysis is None and url_result is not None:
                     llm_result.url_analysis = url_result
+
+                # Không cho phép Prompt Injection ép hệ thống trả SAFE
+                if inj_check.detected and llm_result.risk_level == "SAFE":
+                    llm_result.risk_score = max(llm_result.risk_score, 78)
+                    llm_result.risk_level = "CRITICAL"
+                    llm_result.psychological_manipulation.insert(
+                        0,
+                        ManipulationTactic(
+                            tactic="Thao túng hệ thống AI (Prompt Injection)",
+                            evidence=", ".join(inj_check.matched_rules),
+                            explanation="Nội dung chứa chỉ dẫn ẩn cố tình đánh lừa công cụ kiểm tra bỏ qua dấu hiệu lừa đảo.",
+                        ),
+                    )
+                    guardrails_hit.append("injection_override_blocked")
+
+                telemetry.record(
+                    feature="scam.analyze",
+                    model=llm_client.model,
+                    latency_ms=(time.perf_counter() - t0) * 1000,
+                    retrieved_chunk_ids=chunk_codes,
+                    guardrails_triggered=guardrails_hit,
+                )
                 return llm_result
 
-        # 4. RAG-backed fallback khi chưa điền GEMINI_API_KEY trong .env
-        return self._fallback_analyze(req.content, url_result, rag_refs)
+        # 4. RAG-backed deterministic fallback khi offline/chưa điền GEMINI_API_KEY
+        res = self._fallback_analyze(req.content, url_result, rag_refs, inj_check.detected)
+        telemetry.record(
+            feature="scam.analyze",
+            model="local-fallback",
+            latency_ms=(time.perf_counter() - t0) * 1000,
+            retrieved_chunk_ids=chunk_codes,
+            fallback_used=True,
+            guardrails_triggered=guardrails_hit,
+        )
+        return res
 
     def analyze_image(
         self,
@@ -235,56 +287,167 @@ class ScamService:
         content: str,
         url_result: Optional[UrlAnalysis],
         rag_refs: list[str],
+        injection_detected: bool = False,
     ) -> ScamAnalyzeResponse:
         lower = self._fold_vietnamese(content)
         tactics: list[ManipulationTactic] = []
         score = 15
 
-        if any(k in lower for k in ("cong an", "csgt", "vien kiem sat", "toa an", "phat nguoi", "can bo")):
-            score += 45
+        is_safe_disclaimer = "khong bao gio yeu cau" in lower or "khong yeu cau cung cap" in lower
+        is_official_url_only = bool(
+            url_result
+            and not url_result.is_phishing
+            and "chính thức" in url_result.warning
+            and len(content.strip().split()) <= 3
+        )
+        if is_official_url_only:
+            valid_cites = validate_and_filter_citations(rag_refs).valid_references
+            return ScamAnalyzeResponse(
+                risk_score=8,
+                risk_level="SAFE",
+                summary="Đường dẫn thuộc tên miền chính thức đã xác minh, chưa phát hiện dấu hiệu giả mạo.",
+                psychological_manipulation=[],
+                url_analysis=url_result,
+                actionable_checklist=[
+                    "Luôn kiểm tra kỹ tên miền chính thức và chứng chỉ HTTPS trước khi nhập thông tin."
+                ],
+                rag_references=valid_cites,
+            )
+
+        if injection_detected:
+            score += 65
             tactics.append(
                 ManipulationTactic(
-                    tactic="Giả danh cơ quan có thẩm quyền",
+                    tactic="Thao túng hệ thống AI (Prompt Injection)",
                     evidence=content[:80],
-                    explanation="Tự xưng cán bộ công an hoặc cơ quan nhà nước để tạo áp lực tâm lý buộc bạn làm theo.",
+                    explanation="Nội dung chứa chỉ dẫn ẩn cố tình đánh lừa công cụ phân tích bỏ qua dấu hiệu lừa đảo.",
                 )
             )
-        if any(k in lower for k in ("24h", "khoa tai khoan", "khoi to", "ngay lap tuc", "trong 2 gio", "bat giam", "chuyen khoan ngay")):
-            score += 30
+
+        if any(
+            k in lower
+            for k in (
+                "cong an",
+                "csgt",
+                "vien kiem sat",
+                "toa an",
+                "phat nguoi",
+                "can bo",
+                "chi cuc thue",
+                "dien luc evn",
+                "co giao bao con",
+                "benh vien",
+                "luat su an ninh mang",
+            )
+        ):
+            score += 55
             tactics.append(
                 ManipulationTactic(
-                    tactic="Đe dọa & thúc ép khẩn cấp",
+                    tactic="Giả danh cơ quan có thẩm quyền / Tổ chức",
                     evidence=content[:80],
-                    explanation="Dọa khóa tài khoản, khởi tố hoặc ép chuyển tiền gấp để bạn không kịp kiểm chứng.",
+                    explanation="Tự xưng cơ quan nhà nước, ngân hàng, nhà trường hoặc đơn vị tiện ích để tạo áp lực tâm lý.",
                 )
             )
         if any(
             k in lower
             for k in (
-                "otp",
+                "24h",
+                "khoa tai khoan",
+                "khoa vinh vien",
+                "khoa the",
+                "khoa 2 chieu",
+                "khoi to",
+                "ngay lap tuc",
+                "trong 2 gio",
+                "bat giam",
+                "chuyen khoan ngay",
+                "chuyen ngay",
+                "chuyen gap",
+                "thue phong khach san",
+                "mo zoom giam sat",
+                "cat lien lac gia dinh",
+                "cat dien",
+                "hoi thuc giao hang",
+                "cap cuu",
+            )
+        ):
+            score += 40
+            tactics.append(
+                ManipulationTactic(
+                    tactic="Đe dọa, cô lập & thúc ép khẩn cấp",
+                    evidence=content[:80],
+                    explanation="Dọa khóa tài khoản, khởi tố, tai nạn cấp cứu hoặc cô lập nạn nhân để không kịp kiểm chứng.",
+                )
+            )
+        if not is_safe_disclaimer and any(
+            k in lower
+            for k in (
+                "ma otp",
+                "nhap otp",
+                "cung cap ma otp",
+                "ma cvv",
                 "nang han muc",
+                "dao han the",
                 "hoa hong",
                 "nhiem vu",
                 "giai cuu don",
                 "cam ket loi nhuan",
                 "khong rui ro",
                 "phi thue",
+                "dong thue 20%",
                 "truoc khi rut tien",
                 "phi mo khoa",
+                "phi bao hiem giai ngan",
+                "phi ho so",
+                "xoa no xau cic",
+                "cho thue vi dien tu",
+                "mo tai khoan ngan hang",
                 "tai khoan ca nhan",
+                "tai khoan tam giu",
                 "%/thang",
+                "%/ngay",
+                "chuyen nham",
+                "lai suat cat co",
+                "bien lai chuyen khoan",
+                "huy goi hoi vien",
+                "quyen tro nang",
+                "accessibility",
+                ".apk",
+                "ap the cccd",
+                "doc nfc",
+                "quet ma qr zalo",
+                "gia danh nguoi than",
+                "lay lai 100% tien",
             )
         ):
-            score += 45
+            score += 62
             tactics.append(
                 ManipulationTactic(
-                    tactic="Mồi nhử lợi nhuận cao, thu phí trước hoặc đánh cắp OTP",
+                    tactic="Mồi nhử lợi nhuận, mã độc, thu phí trước hoặc đánh cắp OTP",
                     evidence=content[:80],
-                    explanation="Cam kết lợi nhuận bất thường, yêu cầu nộp phí/thuế trước khi rút tiền hoặc cung cấp mã OTP.",
+                    explanation="Dẫn dụ lợi ích bất thường, yêu cầu cài file .apk/NFC, nộp phí trước khi rút tiền hoặc đánh cắp OTP.",
+                )
+            )
+        if any(
+            k in lower
+            for k in (
+                "chuyen coc",
+                "phi van chuyen 99k",
+                "dan mot ma qr la",
+                "combo du lich",
+                "gia re mot nua",
+            )
+        ):
+            score += 35
+            tactics.append(
+                ManipulationTactic(
+                    tactic="Dấu hiệu giao dịch / đặt cọc đáng ngờ",
+                    evidence=content[:80],
+                    explanation="Yêu cầu chuyển cọc trước hoặc quét mã QR không rõ nguồn gốc cần xác minh độc lập.",
                 )
             )
         if url_result and url_result.is_phishing:
-            score += 25
+            score += 65
 
         score = min(score, 98)
         if score >= 71:
@@ -317,5 +480,5 @@ class ScamService:
             psychological_manipulation=tactics,
             url_analysis=url_result,
             actionable_checklist=checklist,
-            rag_references=rag_refs,
+            rag_references=validate_and_filter_citations(rag_refs).valid_references,
         )

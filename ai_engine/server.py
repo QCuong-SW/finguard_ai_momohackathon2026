@@ -17,6 +17,7 @@ from features.advisor.controller import router as advisor_router
 from features.contract_rag.controller import router as contract_rag_router
 from features.incident.controller import router as incident_router
 from features.scam.controller import router as scam_router
+from observability.telemetry import telemetry
 
 logging.basicConfig(
     level=logging.INFO,
@@ -90,10 +91,17 @@ def health_check():
         "service": "FinGuard AI Engine",
         "ready": True,
         "rag_mode": "read-only-fixed-kb",
+        "rag_strategy": vector_store.default_strategy,
         "rag_backend": vector_store.backend,
         "gemini_ready": llm_client.is_ready,
         "gemini_model": llm_client.model,
     }
+
+
+@app.get("/api/v1/ai/metrics")
+def ai_quality_metrics():
+    """Thống kê telemetry chất lượng AI (ẩn hoàn toàn PII & nội dung người dùng)."""
+    return telemetry.summary()
 
 
 if __name__ == "__main__":
