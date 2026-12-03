@@ -28,8 +28,10 @@ export interface StoredUserPersona {
   risk_appetite: 'LOW' | 'MODERATE' | 'HIGH';
   risk_label: string;
   emergency_fund: number;
+  emergency_fund_months?: number;
   balance: number;
-  spending_habits: { category: string; amount: number; share: number }[];
+  spending_habits: any[];
+  updated_at?: Date;
 }
 
 export interface StoredScamScan {
@@ -121,7 +123,7 @@ export class MemoryStoreService {
       {
         id: defaultUserId,
         email: 'minhanh@finguard.vn',
-        password_hash: '',
+        password_hash: '$2b$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi',
         full_name: 'Nguyễn Minh Anh',
         phone_masked: '098****123',
         created_at: '2026-11-01T08:00:00Z',
@@ -142,6 +144,7 @@ export class MemoryStoreService {
       risk_appetite: 'MODERATE',
       risk_label: 'Thận trọng vừa phải',
       emergency_fund: 12_400_000,
+      emergency_fund_months: 3,
       balance: 18_500_000,
       spending_habits: [
         { category: 'Thuê nhà & Hóa đơn', amount: 5_300_000, share: 42 },

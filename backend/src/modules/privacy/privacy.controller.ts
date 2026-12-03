@@ -3,6 +3,7 @@ import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { Request } from 'express';
 import { MemoryStoreService } from '../../common/storage/memory-store.service';
 import { maskIpAddress, maskPiiText } from '../../common/utils/pii-sanitizer.util';
+import { Public } from '../auth/decorators/public.decorator';
 import { TestPiiDto } from './dto/privacy.dto';
 
 @ApiTags('Privacy & Security')
@@ -16,6 +17,7 @@ export class PrivacyController {
     return this.memoryStore.auditLogs;
   }
 
+  @Public()
   @Post('test-pii')
   @ApiOperation({ summary: 'Kiểm thử trực tiếp bộ lọc che thông tin nhạy cảm (PII Sanitizer)' })
   testPii(@Body() body: TestPiiDto, @Req() req: Request) {

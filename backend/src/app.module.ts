@@ -1,4 +1,5 @@
 import { Module, MiddlewareConsumer, NestModule, Controller, Get } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { PiiMaskingMiddleware } from './common/middlewares/pii-masking.middleware';
@@ -6,6 +7,8 @@ import { StorageModule } from './common/storage/storage.module';
 import { isPostgresEnabled } from './common/storage/storage.config';
 import { AiBridgeModule } from './modules/ai-bridge/ai-bridge.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { Public } from './modules/auth/decorators/public.decorator';
+import { JwtAuthGuard } from './modules/auth/guards/jwt-auth.guard';
 import { ScamModule } from './modules/scam/scam.module';
 import { FinanceModule } from './modules/finance/finance.module';
 import { RagModule } from './modules/rag/rag.module';
@@ -23,6 +26,7 @@ import { AuditLog } from './modules/privacy/entities/audit-log.entity';
 
 @Controller('health')
 class HealthController {
+  @Public()
   @Get()
   check() {
     return {
@@ -76,6 +80,12 @@ const typeOrmRoot = isPostgresEnabled()
     PrivacyModule,
   ],
   controllers: [HealthController],
+  providers: [
+    {
+      provide: APP_GUARD,
+      useClass: JwtAuthGuard,
+    },
+  ],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {

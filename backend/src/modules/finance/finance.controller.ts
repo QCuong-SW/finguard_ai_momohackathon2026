@@ -1,6 +1,7 @@
 import { Controller, Get, Post, Patch, Body, Param, Query } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { FinanceService } from './finance.service';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import {
   AdvisorDecisionDto,
   CreateTransactionDto,
@@ -20,8 +21,14 @@ export class FinanceController {
 
   @Post('transactions')
   @ApiOperation({ summary: 'Thêm mới giao dịch và tự động phát hiện bất thường' })
-  async addTransaction(@Body() body: CreateTransactionDto) {
-    return this.financeService.addTransaction(body);
+  async addTransaction(
+    @Body() body: CreateTransactionDto,
+    @CurrentUser('sub') userId?: string,
+  ) {
+    return this.financeService.addTransaction({
+      ...body,
+      user_id: body.user_id || userId,
+    });
   }
 
   @Patch('transactions/:id/status')
